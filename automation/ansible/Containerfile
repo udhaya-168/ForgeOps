@@ -1,0 +1,25 @@
+# Ansible control node for ForgeOps.
+#
+# Installed in a container, not on the host, so the host stays clean. The
+# Podman client is pinned to 3.4.4 to match the rootless service on this host.
+FROM docker.io/library/ubuntu:22.04
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      python3 \
+      python3-pip \
+      podman \
+      curl \
+      ca-certificates \
+    && pip3 install --no-cache-dir ansible-core podman-compose \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY podman-remote-wrapper /usr/local/bin/podman
+RUN chmod +x /usr/local/bin/podman && mkdir -p /workspace
+
+ENV HOME=/root \
+    XDG_RUNTIME_DIR=/run \
+    ANSIBLE_HOST_KEY_CHECKING=False
+
+WORKDIR /workspace
+
+ENTRYPOINT ["ansible-playbook"]

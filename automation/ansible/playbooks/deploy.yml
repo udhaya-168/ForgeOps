@@ -1,0 +1,27 @@
+---
+- name: Deploy the ForgeOps Podman stack
+  hosts: local
+  gather_facts: false
+  vars:
+    compose_dir: "{{ repo_root }}/containers"
+    db_password: "{{ lookup('env', 'POSTGRES_PASSWORD') | default('change-me-locally', true) }}"
+
+  tasks:
+    - name: Ensure shared Jenkins home exists on the host path
+      ansible.builtin.file:
+        path: /tmp/opencode/forgeops-jenkins-home
+        state: directory
+        mode: '0755'
+
+    - name: Start API, PostgreSQL and Nginx
+      ansible.builtin.command: podman-compose -f compose.yml up -d
+      args:
+        chdir: "{{ compose_dir }}"
+      environment:
+        POSTGRES_PASSWORD: "{{ db_password }}"
+      register: compose_result
+      changed_when: "'Creating' in compose_result.stdout or 'Starting' in compose_result.stdout"
+
+    - name: Report compose output
+      ansible.builtin.debug:
+        var: compose_result.stdout_lines
