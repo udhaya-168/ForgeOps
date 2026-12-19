@@ -68,6 +68,7 @@ crash.log
 crash.*.log
 
 # Security scan outputs
+security/*.tar
 gitleaks-report.json
 trivy-report.json
 trivy-results/

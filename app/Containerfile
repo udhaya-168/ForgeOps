@@ -3,6 +3,10 @@ FROM docker.io/library/node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 
+# Pin npm: the version bundled with node:22-alpine carries a CRITICAL
+# cross-spawn advisory that our Trivy gate must not allow into production.
+RUN npm install -g npm@12.2.3 && npm cache clean --force
+
 # Install production dependencies first for better layer caching.
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force

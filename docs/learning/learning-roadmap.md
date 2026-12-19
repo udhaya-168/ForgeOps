@@ -41,7 +41,7 @@ verified and merged to `main`.
 | 5 | Gitea source code management | Gitea 1.22.6 rootless, SQLite, API tokens, webhooks | Self-hosted SCM, repository governance, triggers | Completed — local Gitea running with `gitea` remote |
 | 6 | Jenkins CI/CD automation | Jenkins 2.541.3, Podman socket, generic webhook | Declarative pipeline, automated tests, image build, deploy, triggers | Completed — build 3 SUCCESS, webhook configured |
 | 7 | Ansible configuration automation | ansible-core in a container, Bash wrapper | Idempotent config management, inventory, playbooks | Completed — deploy/verify/stop playbooks verified |
-| 8 | DevSecOps security integration | Trivy, Gitleaks | Secret scanning, dependency/image scanning, severity gates, reports | Planned |
+| 8 | DevSecOps security integration | Gitleaks 8.30.1, Trivy 0.77.0 | Secret scanning, image scanning, severity gates, reports | Completed — canary blocked, image gate green |
 | 9 | Prometheus and Grafana monitoring | Prometheus, Grafana, Node Exporter | Metrics, scrape targets, PromQL basics, dashboards, alerting | Planned |
 | 10 | Advanced deployment and rollback | Nginx, versioned images, health checks, Bash/Python | Blue-green simulation, release promotion, automatic rollback, runbooks | Planned |
 | 11 | Kubernetes / K3s extension | K3s, kubectl, Kubernetes manifests | Pods, services, deployments, reconciliation, resource tradeoffs | Planned |
@@ -264,12 +264,19 @@ and the repository mounted at the same host path.
 Exit criteria met: repeatable, idempotent automation verified without changing
 the host.
 
-### Phase 8 — DevSecOps integration
+### Phase 8 — DevSecOps integration — Complete on branch
 
-Add scan policies, severity thresholds, and reports. Ensure failures block the
-pipeline.
+Delivered `security/gitleaks.toml`, `scripts/security-scan.sh`, and two new
+pipeline stages (`Secret scan`, `Image scan`) before Deploy. Details:
+[docs/security.md](../security.md).
 
-Exit criteria: a deliberately vulnerable input is detected and blocked.
+Verification: a planted canary `TEST_SECRET_123456` made Gitleaks exit 1;
+the clean repo passed. The original image failed Trivy on CRITICAL
+CVE-2026-137199 from bundled npm; pinning `npm@12.2.3` in `app/Containerfile`
+cleared it, and the rebuilt image passed with zero CRITICAL findings. Reports
+are generated in gitignored `security/reports/`.
+
+Exit criteria met: a deliberately vulnerable input was detected and blocked.
 
 ### Phase 9 — Monitoring
 
