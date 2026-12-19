@@ -31,7 +31,7 @@ Legend: Done / Partial / In progress / Not started
 | 16 | Observability | Done | Grafana dashboards; Loki + Promtail centralized logs |
 | 17 | Alert management | Done | Alertmanager + Blackbox probes; firing and resolved notifications verified |
 | 18 | Backup and recovery | Partial | Tested backup/restore scripts; no Restic/schedule |
-| 19 | Platform management | Not started | No developer portal |
+| 19 | Platform management | Planned | UI/UX spec recorded in `docs/ui-plan.md`; no frontend yet |
 | 20 | Audit and reporting | Partial | Jenkins history, release log |
 
 ## Recently completed and verified

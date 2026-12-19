@@ -1,0 +1,118 @@
+# ForgeOps Developer Portal — UI/UX Plan
+
+Status: **Planned** (specification recorded 2026-12-19; awaiting approval to scaffold)
+
+## 1. Audit result
+
+| Question | Finding |
+|---|---|
+| Existing frontend? | **None.** No React/Vue/HTML application exists in the repo. |
+| Existing API? | Node.js/Express Task API (`app/`) on `127.0.0.1:3000`. |
+| Existing UIs? | Gitea, Jenkins and Grafana ship their own web UIs. |
+| Backend for the portal? | Does not exist yet. |
+
+Therefore the "preserve the existing framework" rule has nothing to preserve,
+and the spec's fallback applies: propose a modern React architecture.
+
+## 2. Proposed architecture
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        UI[React + TypeScript SPA]
+    end
+    subgraph Host[Ubuntu 22.04 / rootless Podman]
+        GW[FastAPI platform API :8090]
+        GITEA[Gitea :3001]
+        JENKINS[Jenkins :8082]
+        PROM[Prometheus :9090]
+        LOKI[Loki :3100]
+        AM[Alertmanager :9093]
+        PODMAN[Podman socket]
+        NGINX[Nginx :8080]
+    end
+    UI -->|/api| GW
+    GW --> GITEA
+    GW --> JENKINS
+    GW --> PROM
+    GW --> LOKI
+    GW --> AM
+    GW --> PODMAN
+    NGINX --> UI
+```
+
+- **Frontend:** React 18 + TypeScript + Vite, React Router, TanStack Query.
+  Styling with CSS custom properties (design tokens) and small custom
+  components; no heavyweight UI kit.
+- **Portal backend:** FastAPI service (`apps/platform-api/`) that aggregates
+  Gitea/Jenkins/Prometheus/Loki/Alertmanager/Podman data server-side. The
+  browser never receives service credentials.
+- **Auth/RBAC:** local users with roles `admin`, `developer`, `viewer`;
+  hashed passwords; session tokens; permission checks in the API and UI.
+- **Serving:** built static assets behind the existing Nginx.
+
+## 3. Design tokens (from the spec)
+
+| Token | Dark | Light |
+|---|---|---|
+| Background | `#000000` | `#F7F7F7` |
+| Sidebar | `#080808` | `#FFFFFF` |
+| Panel | `#101010` | `#FFFFFF` |
+| Panel secondary | `#151515` | `#F9FAFB` |
+| Hover | `#1C1C1C` | `#F3F4F6` |
+| Selected nav | `#242424` | `#E5E7EB` |
+| Border | `#292929` | `#E5E7EB` |
+| Text | `#F5F5F5` | `#18181B` |
+| Text secondary | `#A1A1AA` | `#52525B` |
+| Success | `#22C55E` | `#16A34A` |
+| Warning | `#F59E0B` | `#D97706` |
+| Error | `#EF4444` | `#DC2626` |
+
+Rules: dark mode is genuinely black (no navy/blue tint); status colours only;
+theme switcher supports Dark / Light / System, applies instantly and persists
+per user.
+
+## 4. Pages (18 modules)
+
+Dashboard, Projects, Source Control, CI/CD Pipelines, Build Management,
+Container Management, Registry, Deployment, Release Management, Rollback,
+Security Center, Infrastructure, Monitoring, Logs, Alerts, Backup & Recovery,
+User Management, Audit Logs, Settings.
+
+Each page: title, description, actions, real data, loading/empty/error states.
+
+## 5. Milestones
+
+| # | Milestone | Deliverable |
+|---|---|---|
+| M1 | Design system + shell | Tokens, layout (sidebar/topbar), theme switching, component library |
+| M2 | Platform API foundation | FastAPI skeleton, health, service adapters, RBAC login |
+| M3 | Dashboard | Real system health, Pipelines, Gitea, Prometheus, Loki summaries |
+| M4 | First module pages | Source Control, CI/CD, Build Management, Monitoring, Logs, Alerts |
+| M5 | Remaining modules | Containers, Registry, Deployment, Release, Rollback, Security, Backup, Users, Audit, Settings |
+| M6 | Integration + hardening | Real actions (deploy/rollback with confirmations), RBAC tests |
+| M7 | Responsive + testing | Both themes across all pages, no console errors, docs |
+
+## 6. Resource estimate
+
+| Component | Approx. RAM |
+|---|---|
+| Vite dev server | 150–300 MB (development only) |
+| Built SPA | served by Nginx, ~0 MB |
+| FastAPI platform API | 60–120 MB |
+
+## 7. Rules
+
+- Every operational value comes from a real service; demo data is labelled.
+- Destructive actions (deploy, rollback, delete, restore) require RBAC and
+  confirmation.
+- No credentials in frontend code.
+- Each milestone is tested, documented and reported before the next one.
+- Existing services keep their own UIs; the portal aggregates rather than
+  reimplements them.
+
+## 8. Open approvals needed
+
+1. Approve the stack (React + Vite + TypeScript, FastAPI platform API).
+2. Approve adding `apps/platform-api/` and `apps/web/` directories.
+3. Approve the M1 scope (design system + shell only).
