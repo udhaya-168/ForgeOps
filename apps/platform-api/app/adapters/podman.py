@@ -55,3 +55,35 @@ class PodmanAdapter(ServiceAdapter):
             {"containers_total": len(containers), "containers_running": running},
             "containers known to the rootless engine",
         )
+
+    async def list_containers(self) -> list[dict]:
+        async with self._client() as client:
+            response = await client.get("/v4.0.0/libpod/containers/json", params={"all": "true"})
+            response.raise_for_status()
+            containers = response.json()
+            out = []
+            for c in containers:
+                names = c.get("Names") or []
+                name = names[0] if names else c.get("Id", "")[:12]
+                ports = c.get("Ports") or []
+                port_strs = []
+                for p in ports:
+                    host = p.get("host_port")
+                    cont = p.get("container_port")
+                    if host and cont:
+                        port_strs.append(f"{host}->{cont}")
+                    elif cont:
+                        port_strs.append(str(cont))
+                out.append({
+                    "id": (c.get("Id") or "")[:12],
+                    "name": name,
+                    "image": c.get("Image"),
+                    "state": c.get("State"),
+                    "status": c.get("Status"),
+                    "created": c.get("Created"),
+                    "started_at": c.get("StartedAt"),
+                    "ports": port_strs,
+                })
+            # running first, then name
+            out.sort(key=lambda x: (0 if x["state"] == "running" else 1, x["name"]))
+            return out

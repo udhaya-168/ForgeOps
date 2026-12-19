@@ -89,7 +89,7 @@ Each page: title, description, actions, real data, loading/empty/error states.
 | M2 | Platform API foundation | **Done** — FastAPI app, six adapters, JWT/RBAC login, audit trail; 27 tests, live health `up` |
 | M3 | Dashboard | **Done** — login, JWT storage, /api/v1/summary, real service/metric cards, Nginx /api proxy |
 | M4 | First module pages | **Done** — Alerts, Monitoring, Source Control, Pipelines, Builds, Logs wired to real APIs |
-| M5 | Remaining modules | Containers, Registry, Deployment, Release, Rollback, Security, Backup, Users, Audit, Settings |
+| M5 | Remaining modules | **In progress** — Containers live (Podman). Remaining: Registry, Deployment, Release, Rollback, Security, Infra, Backup, Users, Audit, Settings |
 | M6 | Integration + hardening | Real actions (deploy/rollback with confirmations), RBAC tests |
 | M7 | Responsive + testing | Both themes across all pages, no console errors, docs |
 

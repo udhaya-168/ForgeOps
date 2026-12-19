@@ -11,6 +11,7 @@ import { SourceControlPage } from './pages/SourceControlPage';
 import { PipelinesPage } from './pages/PipelinesPage';
 import { BuildsPage } from './pages/BuildsPage';
 import { LogsPage } from './pages/LogsPage';
+import { ContainersPage } from './pages/ContainersPage';
 
 export function App() {
   return (
@@ -25,8 +26,9 @@ export function App() {
         <Route path="/pipelines" element={<PipelinesPage />} />
         <Route path="/builds" element={<BuildsPage />} />
         <Route path="/logs" element={<LogsPage />} />
+        <Route path="/containers" element={<ContainersPage />} />
         {allNavItems
-          .filter((item) => item.path !== '/dashboard' && item.path !== '/alerts' && item.path !== '/monitoring' && item.path !== '/source-control' && item.path !== '/pipelines' && item.path !== '/builds' && item.path !== '/logs')
+          .filter((item) => item.path !== '/dashboard' && item.path !== '/alerts' && item.path !== '/monitoring' && item.path !== '/source-control' && item.path !== '/pipelines' && item.path !== '/builds' && item.path !== '/logs' && item.path !== '/containers')
           .map((item) => (
             <Route
               key={item.path}
