@@ -52,6 +52,10 @@ compose.override.yml
 data/
 volumes/
 
+# Deployment and backup artifacts
+deployment/*.log
+backups/
+
 # Ansible
 *.retry
 ansible/.vault_pass

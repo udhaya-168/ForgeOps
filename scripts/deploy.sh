@@ -1,152 +1,138 @@
 #!/usr/bin/env bash
-# Blue-green deployment script for ForgeOps.
+# Blue-green deployment for ForgeOps.
 #
-# What it does:
-#   1. Build a new API image with a version tag
-#   2. Start a new API container on the next available port (3001, 3002, ...)
-#   3. Health-check /health
-#   4. If healthy: update Nginx to route to the new backend, reload Nginx
-#   5. If unhealthy: tear down the new container and report failure
+# Workflow:
+#   1. Build a versioned API image.
+#   2. Start a candidate container on the standby port (api_blue).
+#   3. Health-check the candidate directly (never through Nginx, otherwise an
+#      old healthy backend could produce a false positive).
+#   4. If healthy, swap the api_green/api_blue ports in nginx.conf and reload.
+#   5. Verify traffic through Nginx.
+#   6. If unhealthy, remove the candidate and leave the platform untouched.
 #
-# Conventions:
-#   - The "green" backend is the currently serving one (default port 3000)
-#   - The "blue"/backend candidate starts on the next port
-#   - Nginx upstreams "api_green" and "api_blue" are swapped after a successful
-#     health check.
+# The previous backend container is kept running after promotion so
+# scripts/rollback.sh can switch traffic back instantly.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_DIR="${ROOT_DIR}/app"
-NGINX_DIR="${ROOT_DIR}/containers/nginx"
-COMPOSE_DIR="${ROOT_DIR}/containers"
+NGINX_CONF="${ROOT_DIR}/containers/nginx/nginx.conf"
+RELEASE_LOG="${ROOT_DIR}/deployment/releases.log"
+CANDIDATE_NAME="forgeops-api-candidate"
+HEALTH_RETRIES="${HEALTH_RETRIES:-30}"
+HEALTH_DELAY="${HEALTH_DELAY:-2}"
 
-# Determine the current green port by reading the nginx config
-GREEN_PORT=3000
-BLUE_PORT=$((GREEN_PORT + 1))
+mkdir -p "$(dirname "${RELEASE_LOG}")"
 
-# If nginx.conf already references a blue port, read it; otherwise compute.
-if grep -q "api_blue" "${NGINX_DIR}/nginx.conf" 2>/dev/null; then
-  # Read the existing blue port from the config
-  BLUE_PORT=$(grep 'server 127.0.0.1:' "${NGINX_DIR}/nginx.conf" | head -1 | sed 's/.*server 127.0.0.1://' | sed 's/;//')
-  GREEN_PORT=$((BLUE_PORT - 1))
+log_release() {
+  echo "$(date -Is) $*" | tee -a "${RELEASE_LOG}"
+}
+
+# Read a port from an upstream block, e.g. api_green -> 3000.
+upstream_port() {
+  awk "/upstream $1 /,/}/" "${NGINX_CONF}" \
+    | grep -oE '127\.0\.0\.1:[0-9]+' | head -n1 | cut -d: -f2
+}
+
+# Swap the ports in api_green and api_blue in place.
+swap_upstreams() {
+  local green="$1" blue="$2" tmp
+  tmp="$(mktemp)"
+  sed -e "s/127.0.0.1:${green}/127.0.0.1:__A__/" \
+      -e "s/127.0.0.1:${blue}/127.0.0.1:__B__/" \
+      "${NGINX_CONF}" \
+    | sed -e "s/127.0.0.1:__A__/127.0.0.1:${blue}/" \
+          -e "s/127.0.0.1:__B__/127.0.0.1:${green}/" > "${tmp}"
+  mv "${tmp}" "${NGINX_CONF}"
+}
+
+GREEN_PORT="$(upstream_port api_green)"
+BLUE_PORT="$(upstream_port api_blue)"
+
+if [ -z "${GREEN_PORT}" ] || [ -z "${BLUE_PORT}" ] || [ "${GREEN_PORT}" = "${BLUE_PORT}" ]; then
+  echo "ERROR: could not read distinct upstream ports from ${NGINX_CONF}" >&2
+  exit 1
 fi
 
-# Parse desired version from first arg, or use ci next
-VERSION="${1:-ci-next}"
+VERSION="${1:-ci-$(date +%Y%m%d%H%M%S)}"
 NEW_TAG="forgeops-task-api:${VERSION}"
 
-echo "=== Blue-Green Deploy ==="
-echo "Current green port: ${GREEN_PORT}"
-echo "Candidate blue port: ${BLUE_PORT}"
-echo "New image tag: ${NEW_TAG}"
+echo "=== Blue-green deploy ==="
+echo "Serving (green): ${GREEN_PORT}   Standby (blue): ${BLUE_PORT}"
+echo "New image:       ${NEW_TAG}"
 
-# 1. Build the new image
-echo "-> Building ${NEW_TAG}"
-if ! podman build -t "${NEW_TAG}" -f "${APP_DIR}/Containerfile" "${APP_DIR}" 2>&1 | tail -n 3 | grep -q "Successfully tagged"; then
-  echo "✗ Build failed"
-  exit 1
-fi
-echo "✓ Build succeeded"
+echo "-> Building image"
+podman build -q -t "${NEW_TAG}" -f "${APP_DIR}/Containerfile" "${APP_DIR}" >/dev/null
+echo "   built ${NEW_TAG}"
 
-# 2. Start a new API container on the blue port
-echo "-> Starting new API container on 127.0.0.1:${BLUE_PORT}"
-# Stop any existing container on the blue port (best-effort)
-podrm_try() {
-  podman stop "$1" >/dev/null 2>&1 || true
-  podman rm "$1" >/dev/null 2>&1 || true
-}
-podrm_try "forgeops-api-blue"
+echo "-> Removing any stale candidate"
+podman stop "${CANDIDATE_NAME}" >/dev/null 2>&1 || true
+podman rm "${CANDIDATE_NAME}" >/dev/null 2>&1 || true
 
-# Run the new container with the desired PORT env var
+echo "-> Starting candidate on 127.0.0.1:${BLUE_PORT}"
 podman run -d \
-  --name "forgeops-api-blue" \
+  --name "${CANDIDATE_NAME}" \
   --network host \
   -e PORT="${BLUE_PORT}" \
+  -e HOST=127.0.0.1 \
   -e NODE_ENV=production \
   -e DB_DRIVER=postgres \
-  -e DATABASE_URL="postgres://${POSTGRES_USER:-forgeops}:${POSTGRES_PASSWORD}@127.0.0.1:5432/${POSTGRES_DB:-forgeops}" \
-  -e DATABASE_URL_FILE="" \
-  -v "${APP_DIR}/:/app:ro" \
-  "${NEW_TAG}"
+  -e "DATABASE_URL=postgres://${POSTGRES_USER:-forgeops}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@127.0.0.1:5432/${POSTGRES_DB:-forgeops}" \
+  "${NEW_TAG}" >/dev/null
 
-echo "✓ Container started"
-
-# 3. Health-check /health
-echo "-> Health-check /health on port ${BLUE_PORT}"
+echo "-> Health-checking candidate at 127.0.0.1:${BLUE_PORT}/health"
 HEALTHY=false
-for i in $(seq 1 30); do
-  result=$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:${BLUE_PORT}/health" 2>/dev/null || echo "000")
-  if [ "$result" = "200" ]; then
+for i in $(seq 1 "${HEALTH_RETRIES}"); do
+  code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${BLUE_PORT}/health" || true)"
+  if [ "${code}" = "200" ]; then
     HEALTHY=true
-    echo "✓ Healthy after ${i} checks"
+    echo "   healthy after ${i} checks"
     break
   fi
-  if [ "$result" != "000" ] && [ "$result" != "001" ]; then
-    echo "✗ Unexpected HTTP code: ${result}"
-    break
-  fi
-  sleep 2
+  sleep "${HEALTH_DELAY}"
 done
 
-if [ "$HEALTHY" = false ]; then
-  echo "✗ Health-check failed — rolling back"
-  podrm_try "forgeops-api-blue"
+if [ "${HEALTHY}" != true ]; then
+  echo "-> Candidate unhealthy; collecting logs and discarding it"
+  podman logs --tail 20 "${CANDIDATE_NAME}" || true
+  podman stop "${CANDIDATE_NAME}" >/dev/null 2>&1 || true
+  podman rm "${CANDIDATE_NAME}" >/dev/null 2>&1 || true
+  log_release "DEPLOY FAILED ${NEW_TAG} candidate_port=${BLUE_PORT} (platform unchanged)"
   exit 1
 fi
 
-# 4. Update Nginx to switch upstream: make blue the new green
-# We rewrite the nginx.conf to point api_green to the new blue port,
-# and the old green port becomes the new blue (or is removed).
-echo "-> Updating Nginx upstream"
+echo "-> Promoting: swapping upstreams ${GREEN_PORT} <-> ${BLUE_PORT}"
+swap_upstreams "${GREEN_PORT}" "${BLUE_PORT}"
 
-# Read current nginx.conf and swap the upstreams
-NGINX_CONF="${NGINX_DIR}/nginx.conf"
-TMP_CONF=$(mktemp)
-
-# Strategy: replace the api_green upstream port with the blue port,
-# and move the old green port to api_blue
-sed "s/server 127.0.0.1:${GREEN_PORT}/server 127.0.0.1:${BLUE_PORT}/" \
-    "${NGINX_CONF}" > "${TMP_CONF}"
-
-# If the old green port is not already referenced as api_blue, add it
-if ! grep -q "api_blue" "${TMP_CONF}" 2>/dev/null; then
-  # Insert api_blue block after api_green, with the old green port
-  # This is a simple approach: just note the old port for rollback purposes
-  echo "  # Rollback: old green port ${GREEN_PORT} available as api_blue on next run" >> "${TMP_CONF}"
+if ! podman exec forgeops-nginx nginx -t >/dev/null 2>&1; then
+  echo "-> Nginx config invalid; reverting upstream swap"
+  swap_upstreams "${GREEN_PORT}" "${BLUE_PORT}"
+  podman stop "${CANDIDATE_NAME}" >/dev/null 2>&1 || true
+  podman rm "${CANDIDATE_NAME}" >/dev/null 2>&1 || true
+  log_release "DEPLOY FAILED ${NEW_TAG} nginx_config_invalid (platform unchanged)"
+  exit 1
 fi
 
-cp "${TMP_CONF}" "${NGINX_CONF}"
-rm -f "${TMP_CONF}"
+podman exec forgeops-nginx nginx -s reload >/dev/null
+echo "   Nginx reloaded"
 
-# Verify the swap
-echo "--- Nginx config after swap ---"
-grep 'server 127.0.0.1:' "${NGINX_CONF}"
-
-# Reload nginx
-echo "-> Reloading Nginx"
-if ! podman exec forgeops-nginx nginx -s reload 2>&1; then
-  echo "⚠ Nginx reload failed; trying restart"
-  podman restart forgeops-nginx >/dev/null 2>&1 || true
-fi
-echo "✓ Nginx reloaded"
-
-# 5. Verify traffic through Nginx
-echo "-> Verifying traffic through Nginx"
+echo "-> Verifying through Nginx (127.0.0.1:8080)"
 for i in $(seq 1 15); do
-  code=$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080/health" 2>/dev/null || echo "000")
-  if [ "$code" = "200" ]; then
-    echo "✓ Nginx health check passing"
-    break
+  code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/health || true)"
+  if [ "${code}" = "200" ]; then
+    echo "   verified after ${i} checks"
+    log_release "DEPLOY OK ${NEW_TAG} serving_port=${BLUE_PORT} previous_port=${GREEN_PORT}"
+    echo "=== Deploy complete: ${NEW_TAG} is serving through Nginx ==="
+    echo "Run scripts/rollback.sh to return to the previous backend."
+    exit 0
   fi
-  if [ "$code" != "000" ] && [ "$code" != "001" ]; then
-    echo "✗ Nginx health returned unexpected code: ${code}"
-    break
-  fi
-  sleep 2
+  sleep 1
 done
 
-echo "=== Deploy complete ==="
-echo "New version ${NEW_TAG} is serving through Nginx on 127.0.0.1:8080"
-
-# Update README/local docs note
-echo "To rollback later, run: bash ${ROOT_DIR}/scripts/rollback.sh"
+echo "-> Verification failed; rolling back automatically"
+swap_upstreams "${GREEN_PORT}" "${BLUE_PORT}" 2>/dev/null || true
+podman exec forgeops-nginx nginx -s reload >/dev/null 2>&1 || true
+podman stop "${CANDIDATE_NAME}" >/dev/null 2>&1 || true
+podman rm "${CANDIDATE_NAME}" >/dev/null 2>&1 || true
+log_release "DEPLOY FAILED ${NEW_TAG} post_promotion_verify (rolled back)"
+exit 1

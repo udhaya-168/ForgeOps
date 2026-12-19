@@ -10,6 +10,9 @@ services:
     image: docker.io/library/postgres:16-alpine
     container_name: forgeops-postgres
     network_mode: host
+    # Loopback only: with host networking, Postgres would otherwise listen on
+    # every interface.
+    command: ["postgres", "-c", "listen_addresses=127.0.0.1"]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-forgeops}
       POSTGRES_USER: ${POSTGRES_USER:-forgeops}
@@ -31,7 +34,7 @@ services:
     network_mode: host
     environment:
       NODE_ENV: production
-      HOST: 0.0.0.0
+      HOST: 127.0.0.1
       PORT: 3000
       DB_DRIVER: postgres
       DATABASE_URL: postgres://${POSTGRES_USER:-forgeops}:${POSTGRES_PASSWORD}@127.0.0.1:5432/${POSTGRES_DB:-forgeops}
