@@ -1,6 +1,6 @@
 # ForgeOps Developer Portal — UI/UX Plan
 
-Status: **In progress** (M1 complete 2026-12-19; specification recorded earlier)
+Status: **In progress** (M2 complete 2026-12-19; specification recorded earlier)
 
 ## 1. Audit result
 
@@ -86,7 +86,7 @@ Each page: title, description, actions, real data, loading/empty/error states.
 | # | Milestone | Deliverable |
 |---|---|---|
 | M1 | Design system + shell | **Done** — tokens, shell, theme switching, primitives; 9 tests pass, production build verified |
-| M2 | Platform API foundation | FastAPI skeleton, health, service adapters, RBAC login |
+| M2 | Platform API foundation | **Done** — FastAPI app, six adapters, JWT/RBAC login, audit trail; 27 tests, live health `up` |
 | M3 | Dashboard | Real system health, Pipelines, Gitea, Prometheus, Loki summaries |
 | M4 | First module pages | Source Control, CI/CD, Build Management, Monitoring, Logs, Alerts |
 | M5 | Remaining modules | Containers, Registry, Deployment, Release, Rollback, Security, Backup, Users, Audit, Settings |

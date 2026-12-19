@@ -1,0 +1,30 @@
+"""Alertmanager adapter: alert routing health."""
+
+from __future__ import annotations
+
+import httpx
+
+from .base import ProbeResult, ServiceAdapter
+
+
+class AlertmanagerAdapter(ServiceAdapter):
+    name = "alertmanager"
+
+    def __init__(
+        self,
+        url: str,
+        *,
+        timeout: float = 3.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        super().__init__(url, timeout=timeout, transport=transport)
+
+    async def _probe(self, client: httpx.AsyncClient) -> ProbeResult:
+        response = await client.get("/api/v2/status")
+        response.raise_for_status()
+        payload = response.json()
+        version_info = payload.get("versionInfo") or {}
+        return ProbeResult(
+            version=version_info.get("version"),
+            detail="alert API reachable",
+        )

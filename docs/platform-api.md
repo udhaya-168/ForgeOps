@@ -1,0 +1,210 @@
+# Platform API
+
+Status: **Milestone 2 complete** (2026-12-19) — 27 tests pass, live probes verified.
+
+## 1. Purpose
+
+The developer portal needs one trustworthy view of a stack made of six
+independent tools. The FastAPI service in `apps/platform-api/` is that single
+entry point. It:
+
+- authenticates local users and issues short-lived JWTs,
+- enforces a three-level role hierarchy,
+- probes Gitea, Jenkins, Prometheus, Loki, Alertmanager and rootless Podman,
+- records authentication events in an audit trail.
+
+The browser never receives Gitea or Jenkins credentials: only the API talks to
+them, server-side.
+
+## 2. Architecture
+
+```mermaid
+flowchart LR
+    UI[React portal] -->|Bearer JWT| API[Platform API :8090]
+    API --> GITEA[Gitea :3001]
+    API --> JENKINS[Jenkins :8082]
+    API --> PROM[Prometheus :9090]
+    API --> LOKI[Loki :3100]
+    API --> AM[Alertmanager :9093]
+    API -->|unix socket| PODMAN[Rootless Podman]
+    API --> DB[(SQLite users + audit)]
+```
+
+Each upstream is wrapped in an adapter with a uniform contract:
+
+```text
+check() -> ServiceHealth(name, status, latency_ms, version, detail)
+```
+
+`status` is `up`, `degraded` (4xx: reachable but not healthy/authorised) or
+`down` (5xx, timeout, connection failure). Probes run concurrently with
+`asyncio.gather`, so total latency is the slowest service, not the sum.
+A broken upstream can never raise through the API and break the dashboard.
+
+## 3. Authentication and RBAC
+
+| Role | Rank | Can do |
+|---|---|---|
+| `viewer` | 1 | Read health, current user |
+| `developer` | 2 | Viewer actions plus future deploy/build actions |
+| `admin` | 3 | Everything, including users and audit |
+
+- Passwords are hashed with **PBKDF2-HMAC-SHA256**, a random 16-byte salt and
+  600,000 iterations. The iteration count is stored in the hash so it can be
+  raised later without invalidating existing users.
+- Login returns an **HS256 JWT** with `sub`, `role`, `iat`, `exp`, `iss` and
+  `aud`. The API validates issuer, audience, expiry and signature.
+- **Login throttling** blocks a username + address pair after five failures in
+  five minutes and returns `429` with `Retry-After`.
+- Unknown usernames are checked against a dummy hash so response timing does
+  not reveal whether an account exists.
+- Every login attempt is written to `audit_events` with actor, outcome and
+  client address. Passwords and tokens are never logged.
+
+Tokens are stateless: logout is a client-side token discard. Revocation would
+need a token version or denylist, which is deliberately deferred until the UI
+needs it.
+
+## 4. Endpoints
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/healthz` | public | Liveness probe |
+| GET | `/` | public | Service metadata |
+| POST | `/api/v1/auth/login` | public | Password login |
+| GET | `/api/v1/auth/me` | viewer+ | Current user |
+| GET | `/api/v1/health` | viewer+ | All six probes at once |
+| GET | `/api/v1/health/{service}` | viewer+ | One probe |
+| GET | `/api/v1/users` | admin | Local user list |
+| GET | `/api/v1/audit` | admin | Audit trail (`limit`, `action`) |
+| GET | `/docs` | public | OpenAPI UI (loopback only) |
+
+Interactive docs: <http://127.0.0.1:8090/docs>.
+
+## 5. Files
+
+| Path | Responsibility |
+|---|---|
+| `app/main.py` | App factory, lifespan, CORS, request ID and security headers |
+| `app/config.py` | `FORGEOPS_*` settings, JWT secret validation |
+| `app/security.py` | PBKDF2 hashing, JWT encode/decode, login throttle |
+| `app/db.py` | SQLite schema, user seeding, audit writes |
+| `app/deps.py` | Request settings, DB connection, bearer auth, role checks |
+| `app/models.py` | Pydantic request/response models |
+| `app/adapters/` | One adapter per upstream plus the base class |
+| `app/routers/` | `auth`, `health`, `audit`, `users` routers |
+| `tests/` | 27 tests with temp DB and mocked transports |
+
+## 6. Configuration
+
+Copy `apps/platform-api/.env.example` to `.env` (git-ignored) and set:
+
+```dotenv
+FORGEOPS_ADMIN_PASSWORD=change-me-locally
+FORGEOPS_JWT_SECRET=<openssl rand -hex 32>
+```
+
+Everything else has a loopback-friendly default. Notable variables:
+
+| Variable | Default | Notes |
+|---|---|---|
+| `FORGEOPS_DATABASE_PATH` | `data/platform.db` | SQLite file, ignored by Git |
+| `FORGEOPS_TOKEN_TTL_MINUTES` | `480` | 8-hour sessions |
+| `FORGEOPS_ADMIN_USERNAME` | `admin` | Seeded only if password is set |
+| `FORGEOPS_GITEA_TOKEN` | empty | Optional; version endpoint is public |
+| `FORGEOPS_JENKINS_USER/TOKEN` | empty | Optional basic auth |
+| `FORGEOPS_PODMAN_SOCKET` | `/run/user/<uid>/podman/podman.sock` | Rootless socket |
+
+If `FORGEOPS_JWT_SECRET` is unset in development, an ephemeral secret is
+generated and a warning is logged; tokens die on restart. In production the
+API refuses to start without a real secret.
+
+## 7. Run and test
+
+```bash
+cd apps/platform-api
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt
+cp .env.example .env            # set the two secrets above
+
+./scripts/platform-api.sh start # from the repo root
+./scripts/platform-api.sh status
+./scripts/platform-api.sh logs
+./scripts/platform-api.sh stop
+
+.venv/bin/pytest                # 27 tests
+```
+
+Manual check:
+
+```bash
+TOKEN=$(curl -s -X POST http://127.0.0.1:8090/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"change-me-locally"}' |
+  python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
+
+curl -s http://127.0.0.1:8090/api/v1/health \
+  -H "Authorization: Bearer $TOKEN" | python3 -m json.tool
+```
+
+## 8. Verified behaviour (2026-12-19)
+
+| Check | Result |
+|---|---|
+| Unit/integration tests | 27 passed |
+| Unauthenticated `/api/v1/health` | `401` |
+| Wrong password | `401`, generic message, audited |
+| Live aggregate health | `up` for all six services |
+| Versions observed | Gitea 1.22.6, Jenkins 2.541.3, Prometheus 3.8.1, Loki 3.6.23, Alertmanager 0.35.1, Podman 3.4.4 |
+| Podman probe | rootless unix socket, ~0.9 s |
+| Resident memory | ~56 MB |
+| Security headers | `nosniff`, `DENY`, `no-referrer`, `no-store`, `X-Request-ID` |
+
+## 9. Troubleshooting
+
+| Symptom | Diagnosis |
+|---|---|
+| `401` on every request | Missing/expired token, or secret changed after restart |
+| `429` on login | Throttle active; wait `Retry-After` or restart the API |
+| Service `down` with `connection failed` | Upstream not running or wrong port |
+| Podman `down` with `socket not found` | Rootless socket path/UID mismatch |
+| `degraded` with `HTTP 403` | Credentials missing for that upstream |
+| `no such table: users` | `data/` not writable or lifespan startup skipped |
+| Tokens invalid after restart | `FORGEOPS_JWT_SECRET` unset (ephemeral mode) |
+
+Logs: `/tmp/opencode/forgeops-platform-api.log`.
+
+## 10. Interview preparation
+
+**Beginner — Why not let the browser call Gitea and Jenkins directly?**
+It would require shipping service tokens to the browser, exposing them to any
+user with dev tools. A backend-for-frontend keeps credentials server-side and
+normalises six different APIs into one contract.
+
+**Intermediate — Why JWT instead of server sessions?**
+JWTs let the SPA call the API without a shared session store and are easy to
+verify statelessly. The trade-off is revocation: a stolen token stays valid
+until expiry unless a denylist or token version is added. Here TTL is 8 hours
+and the API is loopback-only.
+
+**Intermediate — Why PBKDF2 and not plain SHA-256?**
+PBKDF2 is deliberately slow and salted, so offline guessing is expensive.
+Argon2id is the modern first choice; PBKDF2 is used here because it is in the
+Python standard library, keeping the dependency surface small. The stored
+iteration count allows migration.
+
+**Advanced — What does `degraded` vs `down` mean?**
+`degraded` means the service answered but is not usable (4xx: unauthorised or
+misconfigured). `down` means no usable answer (5xx, timeout, connection
+failure). The dashboard can distinguish "fix credentials" from "start the
+service".
+
+**Scenario — One upstream hangs. What happens?**
+Each probe has a 3-second timeout and runs concurrently, so the aggregate
+returns within roughly the slowest probe. The hung service reports `down`;
+the other five still report their real state.
+
+## 11. Next milestone
+
+M3 wires the dashboard to this API: login screen, token storage, TanStack
+Query, real service cards and an Nginx `/api` proxy for the built SPA.
