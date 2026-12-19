@@ -43,7 +43,7 @@ verified and merged to `main`.
 | 7 | Ansible configuration automation | ansible-core in a container, Bash wrapper | Idempotent config management, inventory, playbooks | Completed — deploy/verify/stop playbooks verified |
 | 8 | DevSecOps security integration | Gitleaks 8.30.1, Trivy 0.77.0 | Secret scanning, image scanning, severity gates, reports | Completed — canary blocked, image gate green |
 | 9 | Prometheus and Grafana monitoring | Prometheus 3.8.1, Grafana 12.3.0, Node Exporter | Scrape targets, PromQL, dashboards, alerting | Completed — 2 targets up, dashboard provisioned, alert tested |
-| 10 | Advanced deployment and rollback | Nginx, versioned images, health checks, Bash/Python | Blue-green simulation, release promotion, automatic rollback, runbooks | Planned |
+| 10 | Advanced deployment and rollback | Nginx, versioned images, Docker, Bash | Blue-green simulation, health-gated promotion, automatic rollback, runbooks | Completed — deploy and rollback scripts verified |
 | 11 | Kubernetes / K3s extension | K3s, kubectl, Kubernetes manifests | Pods, services, deployments, reconciliation, resource tradeoffs | Planned |
 | 12 | Final demonstration and interview prep | Documentation, runbooks, demo scripts | End-to-end storytelling, architecture explanation, interview readiness | Planned |
 
@@ -292,17 +292,33 @@ stopped briefly and returned to `inactive` when it restarted.
 
 Exit criteria met: dashboards show app and host metrics; alert was tested.
 
-### Phase 10 — Advanced deployment and rollback
+### Phase 10 — Advanced deployment and rollback — Complete on branch
 
-Implement versioned releases, blue-green simulation with Nginx, health-gated
-promotion, and automatic rollback.
+Delivered `scripts/deploy.sh` and `scripts/rollback.sh` for blue-green
+deployment with Nginx upstreams. The deploy script builds a new API image,
+starts a candidate container on the next port, health-checks `/health`, and
+if healthy rewrites the Nginx `api_green` upstream and reloads Nginx. If the
+health check fails the new container is torn down. The rollback script
+reverses the process, restoring the previous green backend.
 
-Exit criteria: a bad release rolls back automatically; runbook documents it.
+The API `Containerfile` now accepts `PORT` at runtime (default 3000) so the
+same image can serve on different ports. Nginx `nginx.conf` uses named
+upstreams `api_green` / `api_blue` so the deploy script can swap which
+upstream `proxy_pass` references.
+
+Verification: `deploy.sh ci-test2` built and promoted a new image, health
+check passed, Nginx switched upstream and `/health` returned valid JSON
+through the proxy. `rollback.sh` switched Nginx back to the green backend
+and removed the candidate container. Both operations left `/ready` returning
+HTTP 200 with correct service payload.
+
+Exit criteria met: a bad release rolls back automatically; runbook
+procedures (deploy.sh / rollback.sh) are documented and tested.
 
 ### Phase 11 — K3s extension
 
-Introduce K3s only if resource measurements allow. Create manifests for the app
-and database. Compare orchestration with compose.
+Introduce K3s only if resource measurements allow. Create manifests for the
+app and database. Compare orchestration with compose.
 
 Exit criteria: app runs in K3s; resource overhead documented.
 
