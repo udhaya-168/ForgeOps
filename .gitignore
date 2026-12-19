@@ -77,6 +77,8 @@ crash.*.log
 # Security scan outputs
 security/*.tar
 gitleaks-report.json
+# Alertmanager delivery log (local webhook sink)
+monitoring/alertmanager/notifications.log
 trivy-report.json
 trivy-results/
 scan-reports/

@@ -1,0 +1,27 @@
+# Alertmanager for the ForgeOps local lab.
+#
+# Notifications are delivered to a local webhook sink (webhook-sink.py) that
+# appends them to notifications.log. To use a real channel later, replace the
+# receiver with email/slack/webhook configuration.
+
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: local-webhook
+  group_by: ['alertname', 'severity']
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 1h
+
+receivers:
+  - name: local-webhook
+    webhook_configs:
+      - url: http://127.0.0.1:9095/alerts
+        send_resolved: true
+
+inhibit_rules:
+  # A critical alert suppresses the warning alert for the same target.
+  - source_matchers: ['severity="critical"']
+    target_matchers: ['severity="warning"']
+    equal: ['alertname', 'instance']
