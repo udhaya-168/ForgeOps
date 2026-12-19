@@ -155,6 +155,7 @@ CI/CD is documented in [docs/jenkins.md](docs/jenkins.md).
 Configuration automation is documented in [docs/ansible.md](docs/ansible.md).
 Security gates are documented in [docs/security.md](docs/security.md).
 Monitoring is documented in [docs/monitoring.md](docs/monitoring.md).
+Backup and restore are documented in [docs/backup-restore.md](docs/backup-restore.md).
 
 The local Podman stack is documented in [docs/containerization.md](docs/containerization.md).
 Local source control is documented in [docs/gitea.md](docs/gitea.md).
