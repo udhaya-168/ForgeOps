@@ -1,0 +1,52 @@
+# ForgeOps Project Status
+
+| Field | Value |
+|---|---|
+| Updated | 2026-12-19 |
+| Branch | `main` @ `6426d5d` |
+| In-progress work | Centralized logging (Loki/Promtail), uncommitted |
+| Next milestone | Complete logging, then Alertmanager |
+
+## Module status (20-module target)
+
+Legend: Done / Partial / In progress / Not started
+
+| # | Module | Status | Notes |
+|---|---|---|---|
+| 01 | Infrastructure management | Partial | Single host documented; no inventory system |
+| 02 | Source code management | Done | Gitea + Git, webhook, dual remotes |
+| 03 | CI/CD automation | Done | Jenkins declarative pipeline, auto-trigger |
+| 04 | Application development | Partial | Node.js Task API; no FastAPI/React app |
+| 05 | Container management | Partial | Rootless Podman; host networking; no limits |
+| 06 | Container registry | Not started | Gitea registry not enabled |
+| 07 | Configuration management | Done | Containerized Ansible, 3 playbooks |
+| 08 | Security engineering | Partial | Gitleaks + Trivy; no SonarQube/SBOM/Cosign |
+| 09 | Artifact management | Not started | No artifact store |
+| 10 | Environment management | Partial | One local environment |
+| 11 | Deployment management | Partial | Compose + blue-green; no promotion |
+| 12 | Release management | Not started | No tags/release notes/approvals |
+| 13 | Rollback management | Partial | Deploy auto-reverts on failed verify; rollback script |
+| 14 | Reverse proxy management | Partial | Nginx loopback; no TLS |
+| 15 | Monitoring | Partial | Prometheus + node exporter; missing cAdvisor/Postgres exporter |
+| 16 | Observability | In progress | Grafana dashboards; Loki/Promtail being finished |
+| 17 | Alert management | Not started | No Alertmanager |
+| 18 | Backup and recovery | Partial | Tested backup/restore scripts; no Restic/schedule |
+| 19 | Platform management | Not started | No developer portal |
+| 20 | Audit and reporting | Partial | Jenkins history, release log |
+
+## Recently completed and verified
+
+- Blue-green deploy/rollback with a separate candidate port and release log.
+- Nginx configuration repaired; all services bound to loopback.
+- Backup and restore tooling with a successful scratch-database restore test.
+- Phase 13 readiness audit documented.
+- Jenkins, Gitea, API, monitoring all verified running.
+
+## Known open items
+
+1. Finish and commit logging; it is currently uncommitted.
+2. Jenkins deploys `forgeops-task-api:0.1.0`, not the image it builds.
+3. Jenkins home is under `/tmp`.
+4. No Alertmanager, so alerts cannot notify anyone.
+5. 45.75 GB of reclaimable images.
+6. Documentation status inconsistencies listed in the project audit.
