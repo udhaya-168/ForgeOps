@@ -28,3 +28,17 @@ class AlertmanagerAdapter(ServiceAdapter):
             version=version_info.get("version"),
             detail="alert API reachable",
         )
+
+    async def _summarize(
+        self, client: httpx.AsyncClient
+    ) -> tuple[dict[str, int], str | None]:
+        response = await client.get(
+            "/api/v2/alerts",
+            params={"active": "true", "silenced": "false", "inhibited": "false"},
+        )
+        response.raise_for_status()
+        alerts = response.json()
+        return (
+            {"active_alerts": len(alerts)},
+            "active, unsilenced alerts",
+        )

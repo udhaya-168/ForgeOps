@@ -30,3 +30,21 @@ class JenkinsAdapter(ServiceAdapter):
             version=response.headers.get("X-Jenkins"),
             detail="authenticated" if self._authenticated else "anonymous access",
         )
+
+    async def _summarize(
+        self, client: httpx.AsyncClient
+    ) -> tuple[dict[str, int], str | None]:
+        response = await client.get("/api/json", params={"tree": "jobs[name,color]"})
+        response.raise_for_status()
+        jobs = response.json().get("jobs") or []
+
+        failing = sum(
+            1 for job in jobs if str(job.get("color") or "").startswith("red")
+        )
+        unstable = sum(
+            1 for job in jobs if str(job.get("color") or "").startswith("yellow")
+        )
+        return (
+            {"jobs": len(jobs), "failing": failing, "unstable": unstable},
+            "job totals and last-result colours",
+        )

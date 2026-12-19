@@ -27,3 +27,20 @@ class LokiAdapter(ServiceAdapter):
             version=payload.get("version"),
             detail="log API reachable",
         )
+
+    async def _summarize(
+        self, client: httpx.AsyncClient
+    ) -> tuple[dict[str, int], str | None]:
+        response = await client.get(
+            "/loki/api/v1/query",
+            params={"query": 'sum(count_over_time({job=~".+"}[1h]))'},
+        )
+        response.raise_for_status()
+        result = ((response.json().get("data") or {}).get("result") or [])
+        if not result:
+            return {"log_lines_last_hour": 0}, "log lines across all jobs, last hour"
+        try:
+            total = int(float(result[0]["value"][1]))
+        except (KeyError, IndexError, TypeError, ValueError):
+            total = 0
+        return {"log_lines_last_hour": total}, "log lines across all jobs, last hour"

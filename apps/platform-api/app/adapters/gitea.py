@@ -29,3 +29,14 @@ class GiteaAdapter(ServiceAdapter):
             version=payload.get("version"),
             detail="API reachable",
         )
+
+    async def _summarize(
+        self, client: httpx.AsyncClient
+    ) -> tuple[dict[str, int], str | None]:
+        response = await client.get("/api/v1/repos/search", params={"limit": 50})
+        response.raise_for_status()
+        repositories = response.json().get("data") or []
+        return (
+            {"repositories": len(repositories)},
+            "repositories visible to the API account (max 50)",
+        )

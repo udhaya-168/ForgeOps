@@ -42,6 +42,21 @@ class HealthResponse(BaseModel):
     services: list[ServiceHealth]
 
 
+class SummarySection(BaseModel):
+    name: str
+    status: ServiceState
+    latency_ms: int | None = None
+    metrics: dict[str, int] = Field(default_factory=dict)
+    detail: str | None = None
+
+
+class PlatformSummary(BaseModel):
+    status: ServiceState
+    generated_at: str
+    services: list[ServiceHealth]
+    sections: list[SummarySection]
+
+
 class AuditEventOut(BaseModel):
     id: int
     created_at: str

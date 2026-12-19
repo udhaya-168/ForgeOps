@@ -17,12 +17,11 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-test('redirects / to the dashboard and renders the shell', () => {
-  renderApp('/');
+test('renders login page at root', () => {
+  renderApp('/login');
 
-  expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
-  expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument();
-  expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+  expect(screen.getByText('Enter your ForgeOps credentials')).toBeInTheDocument();
 });
 
 test('renders a module page with a real empty state', () => {

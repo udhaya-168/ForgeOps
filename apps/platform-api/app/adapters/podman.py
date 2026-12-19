@@ -41,3 +41,17 @@ class PodmanAdapter(ServiceAdapter):
             version=engine.get("Version"),
             detail="rootless socket reachable",
         )
+
+    async def _summarize(
+        self, client: httpx.AsyncClient
+    ) -> tuple[dict[str, int], str | None]:
+        response = await client.get(
+            "/v4.0.0/libpod/containers/json", params={"all": "true"}
+        )
+        response.raise_for_status()
+        containers = response.json()
+        running = sum(1 for item in containers if item.get("State") == "running")
+        return (
+            {"containers_total": len(containers), "containers_running": running},
+            "containers known to the rootless engine",
+        )

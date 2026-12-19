@@ -108,3 +108,133 @@ def test_podman_without_socket_is_down(tmp_path):
 
     assert result.status == "down"
     assert "socket not found" in result.detail
+
+
+def test_gitea_summary_counts_repositories():
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/v1/repos/search"
+        assert request.url.params["limit"] == "50"
+        return httpx.Response(200, json={"ok": True, "data": [{"id": 1}, {"id": 2}]})
+
+    result = asyncio.run(
+        GiteaAdapter("http://gitea", transport=httpx.MockTransport(handler)).summary()
+    )
+
+    assert result.status == "up"
+    assert result.metrics == {"repositories": 2}
+
+
+def test_jenkins_summary_counts_failing_and_unstable_jobs():
+    payload = {
+        "jobs": [
+            {"name": "build", "color": "red"},
+            {"name": "deploy", "color": "blue"},
+            {"name": "scan", "color": "yellow"},
+            {"name": "test", "color": "red_anime"},
+        ]
+    }
+
+    result = asyncio.run(
+        JenkinsAdapter(
+            "http://jenkins",
+            transport=httpx.MockTransport(lambda request: httpx.Response(200, json=payload)),
+        ).summary()
+    )
+
+    assert result.metrics == {"jobs": 4, "failing": 2, "unstable": 1}
+
+
+def test_prometheus_summary_reads_scalar_queries():
+    values = {
+        "sum(up)": "11",
+        "count(up)": "11",
+        'sum(ALERTS{alertstate="firing"})': "0",
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        query = request.url.params["query"]
+        return httpx.Response(
+            200,
+            json={
+                "status": "success",
+                "data": {"result": [{"metric": {}, "value": [0, values[query]]}]},
+            },
+        )
+
+    result = asyncio.run(
+        PrometheusAdapter(
+            "http://prometheus", transport=httpx.MockTransport(handler)
+        ).summary()
+    )
+
+    assert result.metrics == {
+        "targets_up": 11,
+        "targets_total": 11,
+        "firing_alerts": 0,
+    }
+
+
+def test_loki_summary_counts_log_lines():
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.params["query"] == 'sum(count_over_time({job=~".+"}[1h]))'
+        return httpx.Response(
+            200,
+            json={
+                "status": "success",
+                "data": {"result": [{"metric": {}, "value": [0, "3552"]}]},
+            },
+        )
+
+    result = asyncio.run(
+        LokiAdapter("http://loki", transport=httpx.MockTransport(handler)).summary()
+    )
+
+    assert result.metrics == {"log_lines_last_hour": 3552}
+
+
+def test_alertmanager_summary_counts_active_alerts():
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.params["active"] == "true"
+        assert request.url.params["silenced"] == "false"
+        return httpx.Response(200, json=[{"labels": {}}, {"labels": {}}])
+
+    result = asyncio.run(
+        AlertmanagerAdapter(
+            "http://alertmanager", transport=httpx.MockTransport(handler)
+        ).summary()
+    )
+
+    assert result.metrics == {"active_alerts": 2}
+
+
+def test_podman_summary_counts_running_containers(tmp_path):
+    socket_path = tmp_path / "podman.sock"
+    socket_path.touch()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v4.0.0/libpod/containers/json"
+        assert request.url.params["all"] == "true"
+        return httpx.Response(
+            200,
+            json=[
+                {"State": "running"},
+                {"State": "exited"},
+                {"State": "running"},
+            ],
+        )
+
+    result = asyncio.run(
+        PodmanAdapter(socket_path, transport=httpx.MockTransport(handler)).summary()
+    )
+
+    assert result.metrics == {"containers_total": 3, "containers_running": 2}
+
+
+def test_summary_failure_is_isolated():
+    transport = httpx.MockTransport(lambda request: httpx.Response(500, text="boom"))
+
+    result = asyncio.run(LokiAdapter("http://loki", transport=transport).summary())
+
+    assert result.status == "down"
+    assert result.metrics == {}
+    assert result.detail == "HTTP 500"

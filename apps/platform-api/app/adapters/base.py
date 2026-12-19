@@ -14,7 +14,7 @@ from time import perf_counter
 
 import httpx
 
-from ..models import ServiceHealth
+from ..models import ServiceHealth, SummarySection
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +64,12 @@ class ServiceAdapter(ABC):
     async def _probe(self, client: httpx.AsyncClient) -> ProbeResult:
         """Perform the actual request and return version/detail."""
 
+    @abstractmethod
+    async def _summarize(
+        self, client: httpx.AsyncClient
+    ) -> tuple[dict[str, int], str | None]:
+        """Return headline metrics and an honest description of their scope."""
+
     def _result(
         self,
         status: str,
@@ -107,4 +113,58 @@ class ServiceAdapter(ABC):
 
         return self._result(
             "up", started, version=result.version, detail=result.detail
+        )
+
+    async def summary(self) -> SummarySection:
+        """Collect headline metrics, degrading safely like ``check()``."""
+
+        started = perf_counter()
+        try:
+            self._validate()
+            async with self._client() as client:
+                metrics, detail = await self._summarize(client)
+        except AdapterUnavailable as exc:
+            return SummarySection(
+                name=self.name,
+                status="down",
+                latency_ms=round((perf_counter() - started) * 1000),
+                detail=str(exc),
+            )
+        except httpx.TimeoutException:
+            return SummarySection(
+                name=self.name,
+                status="down",
+                latency_ms=round((perf_counter() - started) * 1000),
+                detail=f"timed out after {self._timeout:g}s",
+            )
+        except httpx.HTTPStatusError as exc:
+            state = "degraded" if exc.response.status_code < 500 else "down"
+            return SummarySection(
+                name=self.name,
+                status=state,
+                latency_ms=round((perf_counter() - started) * 1000),
+                detail=f"HTTP {exc.response.status_code}",
+            )
+        except httpx.HTTPError as exc:
+            return SummarySection(
+                name=self.name,
+                status="down",
+                latency_ms=round((perf_counter() - started) * 1000),
+                detail=f"connection failed ({type(exc).__name__})",
+            )
+        except Exception:  # pragma: no cover - defensive isolation
+            logger.exception("%s summary failed unexpectedly", self.name)
+            return SummarySection(
+                name=self.name,
+                status="down",
+                latency_ms=round((perf_counter() - started) * 1000),
+                detail="unexpected adapter error",
+            )
+
+        return SummarySection(
+            name=self.name,
+            status="up",
+            latency_ms=round((perf_counter() - started) * 1000),
+            metrics=metrics,
+            detail=detail,
         )

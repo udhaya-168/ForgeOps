@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import httpx
 
 from .base import ProbeResult, ServiceAdapter
@@ -27,4 +29,32 @@ class PrometheusAdapter(ServiceAdapter):
         return ProbeResult(
             version=data.get("version"),
             detail="query API reachable",
+        )
+
+    async def _summarize(
+        self, client: httpx.AsyncClient
+    ) -> tuple[dict[str, int], str | None]:
+        async def scalar(query: str) -> int:
+            response = await client.get("/api/v1/query", params={"query": query})
+            response.raise_for_status()
+            result = ((response.json().get("data") or {}).get("result") or [])
+            if not result:
+                return 0
+            try:
+                return int(float(result[0]["value"][1]))
+            except (KeyError, IndexError, TypeError, ValueError):
+                return 0
+
+        targets_up, targets_total, firing_alerts = await asyncio.gather(
+            scalar("sum(up)"),
+            scalar("count(up)"),
+            scalar('sum(ALERTS{alertstate="firing"})'),
+        )
+        return (
+            {
+                "targets_up": targets_up,
+                "targets_total": targets_total,
+                "firing_alerts": firing_alerts,
+            },
+            "instant PromQL queries",
         )
