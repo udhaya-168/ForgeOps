@@ -114,7 +114,7 @@ There is no cloud deployment in either stage. Docker never replaces Podman.
 | 5 | Gitea source code management | Completed — local rootless Gitea with `gitea` remote |
 | 6 | Jenkins CI/CD automation | Completed — Gitea webhook triggers a verified 5-stage pipeline |
 | 7 | Ansible configuration automation | Completed — containerized control node with deploy/verify/stop playbooks |
-| 8 | DevSecOps security integration | Planned |
+| 8 | DevSecOps security integration | Completed — Gitleaks and Trivy gates block the pipeline |
 | 9 | Prometheus and Grafana monitoring | Planned |
 | 10 | Advanced deployment and rollback | Planned |
 | 11 | Kubernetes / K3s (advanced extension) | Planned |
@@ -134,10 +134,11 @@ See [AGENTS.md](AGENTS.md) for the full working rules and
 
 ### Getting started
 
-Current milestone: Phase 8 — DevSecOps security integration (planned).
+Current milestone: Phase 9 — Prometheus and Grafana monitoring (planned).
 
 CI/CD is documented in [docs/jenkins.md](docs/jenkins.md).
 Configuration automation is documented in [docs/ansible.md](docs/ansible.md).
+Security gates are documented in [docs/security.md](docs/security.md).
 
 The local Podman stack is documented in [docs/containerization.md](docs/containerization.md).
 Local source control is documented in [docs/gitea.md](docs/gitea.md).

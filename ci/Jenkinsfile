@@ -50,6 +50,18 @@ pipeline {
             }
         }
 
+        stage('Secret scan') {
+            steps {
+                sh './scripts/security-scan.sh secrets'
+            }
+        }
+
+        stage('Image scan') {
+            steps {
+                sh './scripts/security-scan.sh image "forgeops-task-api:ci-${BUILD_NUMBER}"'
+            }
+        }
+
         stage('Deploy') {
             steps {
                 sh '''

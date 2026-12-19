@@ -1,0 +1,90 @@
+# Phase 8 — DevSecOps Security Integration
+
+## Concept
+
+DevSecOps moves security checks left, into the developer's normal workflow.
+A finding that reaches production costs far more to fix than one caught in CI.
+Two checks matter most here: **secret detection** (credentials accidentally
+committed) and **image vulnerability scanning** (known CVEs in the artifact we
+ship). Both are gates: a failure stops the pipeline before deployment.
+
+## Architecture
+
+```text
+Jenkins → Gitleaks (repo files) ──fail──> stop
+        → Trivy (built image) ──fail──> stop
+        → Deploy ──> Verify
+```
+
+| File | Purpose |
+|---|---|
+| `security/gitleaks.toml` | Default rules plus a canary rule for gate testing |
+| `scripts/security-scan.sh` | Reusable local/CI scanner with reports |
+| `ci/Jenkinsfile` | `Secret scan` and `Image scan` stages before Deploy |
+| `security/reports/` | Generated JSON reports (gitignored) |
+
+## Policies
+
+- **Secrets:** zero findings. Gitleaks uses its default rules plus a canary
+  rule matching `TEST_SECRET_[0-9]{6}`.
+- **Images:** zero CRITICAL CVEs. HIGH/MEDIUM are reported but do not block
+  this local lab.
+
+## Implementation details
+
+Gitleaks runs with `--no-git` so it scans the checkout as plain files. That
+keeps the gate fast and avoids false positives from historical test data.
+
+Trivy scans an image tar exported from Podman. This avoids giving the scanner
+access to the Podman socket. The tar is deleted after every run.
+
+The app image initially failed the gate with CVE-2026-137199
+(`cross-spawn` 7.0.6) inside npm bundled by `node:22-alpine`. The Containerfile
+now pins `npm@12.2.3`, which removes the finding.
+
+## Practical commands
+
+```bash
+./scripts/security-scan.sh secrets
+./scripts/security-scan.sh secrets /path/to/other/source
+./scripts/security-scan.sh image localhost/forgeops-task-api:0.1.0
+./scripts/security-scan.sh all
+```
+
+## Testing performed
+
+- Clean repository: Gitleaks exit 0, `no leaks found`
+- Planted canary `TEST_SECRET_123456` in a scratch directory: Gitleaks exit 1
+  with `leaks found: 1` — proving the gate blocks
+- Original app image: Trivy exit 1 with CRITICAL CVE-2026-137199
+- Rebuilt image with pinned npm: Trivy exit 0, no CRITICAL findings
+- Reports written to `security/reports/`, tar artifacts removed afterward
+
+## Troubleshooting
+
+| Symptom | Likely cause | Diagnosis |
+|---|---|---|
+| Gitleaks reports nothing for a known token | Default rules do not cover the format | Add a rule to `security/gitleaks.toml` |
+| `Failed to load config` | Empty `[allowlist]` block | Remove it or give it a path/regex |
+| Trivy exit 1 after image rebuild | Vulnerable OS/npm layer remains | Inspect `trivy-report.json`, update base or package |
+| Trivy cannot read image | Tar export failed | Check `podman save` output and disk space |
+
+## Interview preparation
+
+**Beginner:** Why scan images instead of only source code?  
+**Answer:** Images include OS packages and transitive dependencies that are
+not visible in application source.
+
+**Intermediate:** What is a canary token in a security gate?  
+**Answer:** A harmless fake secret deliberately planted to prove the scanner
+actually blocks a leak.
+
+**Advanced:** Why block only CRITICAL findings in a lab?  
+**Answer:** It keeps the feedback loop fast and focused while still enforcing
+a hard gate. Thresholds should be tightened as the team's remediation capacity
+grows.
+
+**Scenario:** A build is blocked by a CRITICAL CVE in a base image. What do you
+do?  
+**Answer:** Confirm the CVE in the report, check for a fixed upstream tag or
+package version, rebuild, and re-scan. Do not disable the gate.

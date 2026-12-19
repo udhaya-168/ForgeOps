@@ -1,0 +1,13 @@
+title = "ForgeOps secret scanning policy"
+
+# Keep Gitea/GitHub's built-in rules and add a local canary rule. The canary
+# exists so we can prove the CI gate blocks a leak without committing a real
+# credential.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "forgeops-canary-secret"
+description = "Canary token used to verify the pipeline gate"
+regex = '''TEST_SECRET_[0-9]{6}'''
+tags = ["canary"]
