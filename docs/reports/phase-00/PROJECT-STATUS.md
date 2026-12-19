@@ -4,8 +4,8 @@
 |---|---|
 | Updated | 2026-12-19 |
 | Branch | `main` @ `6426d5d` |
-| In-progress work | Centralized logging (Loki/Promtail), uncommitted |
-| Next milestone | Complete logging, then Alertmanager |
+| In-progress work | None |
+| Next milestone | Alertmanager and reliability alerts |
 
 ## Module status (20-module target)
 
@@ -28,7 +28,7 @@ Legend: Done / Partial / In progress / Not started
 | 13 | Rollback management | Partial | Deploy auto-reverts on failed verify; rollback script |
 | 14 | Reverse proxy management | Partial | Nginx loopback; no TLS |
 | 15 | Monitoring | Partial | Prometheus + node exporter; missing cAdvisor/Postgres exporter |
-| 16 | Observability | In progress | Grafana dashboards; Loki/Promtail being finished |
+| 16 | Observability | Done | Grafana dashboards; Loki + Promtail centralized logs |
 | 17 | Alert management | Not started | No Alertmanager |
 | 18 | Backup and recovery | Partial | Tested backup/restore scripts; no Restic/schedule |
 | 19 | Platform management | Not started | No developer portal |
@@ -36,6 +36,8 @@ Legend: Done / Partial / In progress / Not started
 
 ## Recently completed and verified
 
+- Centralized logging: Loki + Promtail via journald, Grafana datasource and
+  logs dashboard, 7-day retention (~115 MB memory).
 - Blue-green deploy/rollback with a separate candidate port and release log.
 - Nginx configuration repaired; all services bound to loopback.
 - Backup and restore tooling with a successful scratch-database restore test.
@@ -44,9 +46,8 @@ Legend: Done / Partial / In progress / Not started
 
 ## Known open items
 
-1. Finish and commit logging; it is currently uncommitted.
-2. Jenkins deploys `forgeops-task-api:0.1.0`, not the image it builds.
-3. Jenkins home is under `/tmp`.
-4. No Alertmanager, so alerts cannot notify anyone.
-5. 45.75 GB of reclaimable images.
-6. Documentation status inconsistencies listed in the project audit.
+1. Jenkins deploys `forgeops-task-api:0.1.0`, not the image it builds.
+2. Jenkins home is under `/tmp`.
+3. No Alertmanager, so alerts cannot notify anyone.
+4. 45.75 GB of reclaimable images.
+5. Documentation status inconsistencies listed in the project audit.

@@ -49,6 +49,34 @@ services:
       - forgeops-grafana-data:/var/lib/grafana
     restart: unless-stopped
 
+  loki:
+    image: docker.io/grafana/loki:3.6.23
+    container_name: forgeops-loki
+    network_mode: host
+    volumes:
+      - ../../monitoring/loki/loki-config.yml:/etc/loki/config.yml:ro
+      - forgeops-loki-data:/loki
+    command: -config.file=/etc/loki/config.yml
+    restart: unless-stopped
+
+  promtail:
+    image: docker.io/grafana/promtail:3.6.11
+    container_name: forgeops-promtail
+    network_mode: host
+    volumes:
+      - ../../monitoring/promtail/promtail-config.yml:/etc/promtail/config.yml:ro
+      # Rootless container logs live in the user journal.
+      - /run/log/journal:/run/log/journal:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+      - forgeops-promtail-positions:/positions
+    command: -config.file=/etc/promtail/config.yml
+    depends_on:
+      - loki
+    restart: unless-stopped
+
 volumes:
   forgeops-prometheus-data:
   forgeops-grafana-data:
+  forgeops-loki-data:
+  forgeops-promtail-positions:

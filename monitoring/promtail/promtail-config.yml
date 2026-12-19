@@ -1,0 +1,34 @@
+# Promtail: ships rootless Podman container logs from the user journal to Loki.
+#
+# Rootless containers log to the *user* systemd journal (log driver
+# "journald"). The journal files are readable by host user 1000 through ACLs;
+# inside a rootless container, UID 0 maps to that same host user, which is
+# why this runs as root inside its own user namespace.
+
+server:
+  http_listen_address: 127.0.0.1
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /positions/positions.yaml
+
+clients:
+  - url: http://127.0.0.1:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: forgeops-journal
+    journal:
+      max_age: 12h
+      path: /var/log/journal
+      labels:
+        job: forgeops-journal
+    relabel_configs:
+      # Keep only Podman container output; drop generic system messages.
+      - source_labels: ['__journal_container_name']
+        regex: '.+'
+        action: keep
+      - source_labels: ['__journal_container_name']
+        target_label: container
+      - source_labels: ['__journal_image_name']
+        target_label: image
