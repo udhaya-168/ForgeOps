@@ -1,0 +1,33 @@
+{
+  "uid": "forgeops-logs",
+  "title": "ForgeOps Logs",
+  "tags": ["forgeops", "logs"],
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-30m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "logs",
+      "title": "All ForgeOps container logs",
+      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": { "h": 12, "w": 12, "x": 0, "y": 0 },
+      "options": { "showTime": true, "sortOrder": "Descending", "wrapLogMessage": false },
+      "targets": [
+        { "refId": "A", "expr": "{container=~\"forgeops-.+\"}" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "logs",
+      "title": "Errors and failures",
+      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": { "h": 12, "w": 12, "x": 12, "y": 0 },
+      "options": { "showTime": true, "sortOrder": "Descending", "wrapLogMessage": true },
+      "targets": [
+        { "refId": "A", "expr": "{container=~\"forgeops-.+\"} |~ \"(?i)(error|fatal|failed|exception)\"" }
+      ]
+    }
+  ]
+}
