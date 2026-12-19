@@ -42,7 +42,7 @@ verified and merged to `main`.
 | 6 | Jenkins CI/CD automation | Jenkins 2.541.3, Podman socket, generic webhook | Declarative pipeline, automated tests, image build, deploy, triggers | Completed — build 3 SUCCESS, webhook configured |
 | 7 | Ansible configuration automation | ansible-core in a container, Bash wrapper | Idempotent config management, inventory, playbooks | Completed — deploy/verify/stop playbooks verified |
 | 8 | DevSecOps security integration | Gitleaks 8.30.1, Trivy 0.77.0 | Secret scanning, image scanning, severity gates, reports | Completed — canary blocked, image gate green |
-| 9 | Prometheus and Grafana monitoring | Prometheus, Grafana, Node Exporter | Metrics, scrape targets, PromQL basics, dashboards, alerting | Planned |
+| 9 | Prometheus and Grafana monitoring | Prometheus 3.8.1, Grafana 12.3.0, Node Exporter | Scrape targets, PromQL, dashboards, alerting | Completed — 2 targets up, dashboard provisioned, alert tested |
 | 10 | Advanced deployment and rollback | Nginx, versioned images, health checks, Bash/Python | Blue-green simulation, release promotion, automatic rollback, runbooks | Planned |
 | 11 | Kubernetes / K3s extension | K3s, kubectl, Kubernetes manifests | Pods, services, deployments, reconciliation, resource tradeoffs | Planned |
 | 12 | Final demonstration and interview prep | Documentation, runbooks, demo scripts | End-to-end storytelling, architecture explanation, interview readiness | Planned |
@@ -279,12 +279,18 @@ are generated in gitignored `security/reports/`.
 
 Exit criteria met: a deliberately vulnerable input was detected and blocked.
 
-### Phase 9 — Monitoring
+### Phase 9 — Monitoring — Complete on branch
 
-Add Prometheus, Node Exporter, and Grafana. Use app `/metrics`. Build a basic
-dashboard and one alert rule.
+Delivered `containers/monitoring/compose.yml`, Prometheus scrape/alert config,
+provisioned Grafana datasource and dashboard, and Node Exporter. Details:
+[docs/monitoring.md](../monitoring.md).
 
-Exit criteria: dashboards show app and host metrics; alert can be tested.
+Verification: both scrape targets reported `up`; `up{job="forgeops-api"}` and
+`up{job="node"}` returned 1. Grafana API showed the Prometheus datasource and
+a five-panel dashboard. `ForgeOpsAPIDown` moved to `firing` when Nginx was
+stopped briefly and returned to `inactive` when it restarted.
+
+Exit criteria met: dashboards show app and host metrics; alert was tested.
 
 ### Phase 10 — Advanced deployment and rollback
 

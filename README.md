@@ -109,13 +109,13 @@ There is no cloud deployment in either stage. Docker never replaces Podman.
 |---|---|---|
 | 1 | Linux and Git engineering foundation | Completed |
 | 2 | Node.js application development | Completed — merged to `main` in `6587a11` |
-| 3 | PostgreSQL integration | Complete on `feature/postgres-integration` (`3f84513`); merge pending |
+| 3 | PostgreSQL integration | Completed — memory default with opt-in PostgreSQL driver |
 | 4 | Podman containerization | Completed — API, PostgreSQL, and Nginx run as rootless Podman containers |
 | 5 | Gitea source code management | Completed — local rootless Gitea with `gitea` remote |
 | 6 | Jenkins CI/CD automation | Completed — Gitea webhook triggers a verified 5-stage pipeline |
 | 7 | Ansible configuration automation | Completed — containerized control node with deploy/verify/stop playbooks |
 | 8 | DevSecOps security integration | Completed — Gitleaks and Trivy gates block the pipeline |
-| 9 | Prometheus and Grafana monitoring | Planned |
+| 9 | Prometheus and Grafana monitoring | Completed — API/host scraping, provisioned Grafana dashboard, testable alerts |
 | 10 | Advanced deployment and rollback | Planned |
 | 11 | Kubernetes / K3s (advanced extension) | Planned |
 | 12 | Final demonstration, documentation, interview prep | Planned |
@@ -134,11 +134,12 @@ See [AGENTS.md](AGENTS.md) for the full working rules and
 
 ### Getting started
 
-Current milestone: Phase 9 — Prometheus and Grafana monitoring (planned).
+Current milestone: Phase 10 — Advanced deployment and rollback (planned).
 
 CI/CD is documented in [docs/jenkins.md](docs/jenkins.md).
 Configuration automation is documented in [docs/ansible.md](docs/ansible.md).
 Security gates are documented in [docs/security.md](docs/security.md).
+Monitoring is documented in [docs/monitoring.md](docs/monitoring.md).
 
 The local Podman stack is documented in [docs/containerization.md](docs/containerization.md).
 Local source control is documented in [docs/gitea.md](docs/gitea.md).
@@ -166,7 +167,7 @@ Architecture decisions are recorded in
 
 ### Project status
 
-Phase 1–7: Completed and verified. The platform runs as a rootless Podman
-stack with local Gitea source control, a working Jenkins pipeline, and Ansible
-playbooks for repeatable operations. Remaining phases will be completed in
-order, with K3s added last.
+Phase 1–9: Completed and verified. The platform runs as a rootless Podman
+stack with local Gitea source control, a Jenkins pipeline with security gates,
+Ansible playbooks for repeatable operations, and Prometheus/Grafana monitoring.
+Remaining phases will be completed in order, with K3s added last.
