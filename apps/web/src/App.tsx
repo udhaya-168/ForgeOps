@@ -8,6 +8,8 @@ import { LoginPage } from './pages/LoginPage';
 import { AlertsPage } from './pages/AlertsPage';
 import { MonitoringPage } from './pages/MonitoringPage';
 import { SourceControlPage } from './pages/SourceControlPage';
+import { PipelinesPage } from './pages/PipelinesPage';
+import { BuildsPage } from './pages/BuildsPage';
 
 export function App() {
   return (
@@ -19,8 +21,10 @@ export function App() {
         <Route path="/alerts" element={<AlertsPage />} />
         <Route path="/monitoring" element={<MonitoringPage />} />
         <Route path="/source-control" element={<SourceControlPage />} />
+        <Route path="/pipelines" element={<PipelinesPage />} />
+        <Route path="/builds" element={<BuildsPage />} />
         {allNavItems
-          .filter((item) => item.path !== '/dashboard' && item.path !== '/alerts' && item.path !== '/monitoring' && item.path !== '/source-control')
+          .filter((item) => item.path !== '/dashboard' && item.path !== '/alerts' && item.path !== '/monitoring' && item.path !== '/source-control' && item.path !== '/pipelines' && item.path !== '/builds')
           .map((item) => (
             <Route
               key={item.path}

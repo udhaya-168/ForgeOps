@@ -31,7 +31,7 @@ Legend: Done / Partial / In progress / Not started
 | 16 | Observability | Done | Grafana dashboards; Loki + Promtail centralized logs |
 | 17 | Alert management | Done | Alertmanager + Blackbox probes; firing and resolved notifications verified |
 | 18 | Backup and recovery | Partial | Tested backup/restore scripts; no Restic/schedule |
-| 19 | Platform management | In progress | M1 shell, M2 platform API (JWT/RBAC/health/summary), M3 dashboard+login+Nginx /api proxy, M4 Alerts + Monitoring + Source Control pages live; remaining module pages pending |
+| 19 | Platform management | In progress | M1 shell, M2 platform API (JWT/RBAC/health/summary), M3 dashboard+login+Nginx /api proxy, M4 Alerts + Monitoring + Source Control + Pipelines/Builds pages live; Logs page pending |
 | 20 | Audit and reporting | Partial | Jenkins history, release log |
 
 ## Recently completed and verified
