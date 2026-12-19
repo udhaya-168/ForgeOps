@@ -37,7 +37,7 @@ verified and merged to `main`.
 | 1 | Linux and Git engineering foundation | Ubuntu 22.04, Bash, Git, rootless Podman, systemd, journald | Linux architecture, filesystem hierarchy, permissions, processes, logs, Git repos/commits/branches, rootless containers | Completed (engineering merged to `main`; learning docs finalized in this milestone) |
 | 2 | Node.js application development | Node.js 22, Express.js, npm, `node:test`, Pino, prom-client | REST APIs, environment config, structured logging, metrics, error handling, automated tests | Completed — 2.1 and 2.2 merged to `main` in `6587a11` |
 | 3 | PostgreSQL integration | PostgreSQL 16, `pg` pool, migrations, readiness probes | Data modeling, persistence, connection pooling, idempotent migrations, liveness vs readiness | In progress — complete on `feature/postgres-integration`; merge pending |
-| 4 | Podman containerization | Podman 3.4.4, podman-compose 1.6.0, OCI images, Nginx | Containerfiles, non-root images, volumes, networks, healthchecks, reverse proxy | Planned |
+| 4 | Podman containerization | Podman 3.4.4, podman-compose 1.6.0, OCI images, Nginx | Containerfiles, non-root images, volumes, healthchecks, reverse proxy | Completed — full stack verified on `feature/podman-containerization` |
 | 5 | Gitea source code management | Gitea, Git over HTTP/SSH, webhooks | Self-hosted SCM, repository governance, triggers | Planned |
 | 6 | Jenkins CI/CD automation | Jenkins, Declarative Jenkinsfile | Pipeline stages, test reports, security gates, artifacts, triggers | Planned |
 | 7 | Ansible configuration automation | Ansible, Bash, Python | Idempotent config management, inventory, playbooks, roles | Planned |
@@ -194,13 +194,23 @@ Exit criteria met: tasks persist across restarts; both test suites pass.
 Note: Podman 3.4 emits a harmless CNI firewall-plugin config-version warning
 on this host; the container still becomes healthy.
 
-### Phase 4 — Podman containerization
+### Phase 4 — Podman containerization — Complete on branch
 
-Create a non-root Containerfile for the API, a compose file for API + Postgres,
-internal networks, named volumes, healthchecks, and Nginx reverse proxy.
+Delivered `app/Containerfile` (non-root Node 22), `app/docker-entrypoint.sh`
+(DB wait + migration + start), `containers/compose.yml` (Postgres + API +
+Nginx), `containers/nginx/nginx.conf`, and `scripts/deploy-podman.sh`.
+Details: [docs/containerization.md](../containerization.md).
 
-Exit criteria: `podman-compose up` produces a healthy stack; endpoints work
-through Nginx; resource usage measured.
+Verification: all three containers healthy; `/health`, `/ready`, `/version`,
+and task CRUD worked through Nginx on port 8080; API ran as UID 1000; memory
+~22 MB API, ~23 MB Postgres, ~5 MB Nginx; stack stopped cleanly.
+
+Environment note: Podman 3.4 cannot apply compose bridge networks on this
+host (CNI firewall plugin version mismatch), so the local stack uses rootless
+host networking with fixed localhost ports. No system configuration changed.
+
+Exit criteria met: healthy stack, endpoints work through Nginx, resource usage
+measured.
 
 ### Phase 5 — Gitea SCM
 
