@@ -35,8 +35,8 @@ verified and merged to `main`.
 | Phase | Name | Technologies | Learning objectives | Status |
 |---|---|---|---|---|
 | 1 | Linux and Git engineering foundation | Ubuntu 22.04, Bash, Git, rootless Podman, systemd, journald | Linux architecture, filesystem hierarchy, permissions, processes, logs, Git repos/commits/branches, rootless containers | Completed (engineering merged to `main`; learning docs finalized in this milestone) |
-| 2 | Node.js application development | Node.js 22, Express.js, npm, `node:test`, Pino, prom-client | REST APIs, environment config, structured logging, metrics, error handling, automated tests | In progress — 2.1 and 2.2 complete on `feature/task-api` (14/14 tests passing); 2.3 merge pending |
-| 3 | PostgreSQL integration | PostgreSQL, environment variables, connection config | Data modeling, persistence, connection handling, DB health checks | Planned |
+| 2 | Node.js application development | Node.js 22, Express.js, npm, `node:test`, Pino, prom-client | REST APIs, environment config, structured logging, metrics, error handling, automated tests | Completed — 2.1 and 2.2 merged to `main` in `6587a11` |
+| 3 | PostgreSQL integration | PostgreSQL 16, `pg` pool, migrations, readiness probes | Data modeling, persistence, connection pooling, idempotent migrations, liveness vs readiness | In progress — complete on `feature/postgres-integration`; merge pending |
 | 4 | Podman containerization | Podman 3.4.4, podman-compose 1.6.0, OCI images, Nginx | Containerfiles, non-root images, volumes, networks, healthchecks, reverse proxy | Planned |
 | 5 | Gitea source code management | Gitea, Git over HTTP/SSH, webhooks | Self-hosted SCM, repository governance, triggers | Planned |
 | 6 | Jenkins CI/CD automation | Jenkins, Declarative Jenkinsfile | Pipeline stages, test reports, security gates, artifacts, triggers | Planned |
@@ -152,14 +152,14 @@ Why in-memory first: Phase 3 will replace the repository implementation with
 PostgreSQL without changing controllers or routes. This teaches the repository
 pattern and avoids rework.
 
-### Phase 2.3 — Documentation and merge — In progress
+### Phase 2.3 — Documentation and merge — Completed
 
 Deliverables:
 
 - update `app/README.md` with CRUD endpoints — DONE
 - update phase tracker — DONE
 - review diff — DONE
-- merge into `main` with `--no-ff` — PENDING
+- merge into `main` with `--no-ff` — DONE in `6587a11`
 
 Exit criteria for Phase 2:
 
@@ -170,12 +170,29 @@ Exit criteria for Phase 2:
 
 ## 6. Condensed plans for Phases 3–12
 
-### Phase 3 — PostgreSQL integration
+### Phase 3 — PostgreSQL integration — Complete on branch
 
-Start a local PostgreSQL container with rootless Podman. Add schema/migrations,
-connection config, and DB health checks. Replace the in-memory repository.
+Branch: `feature/postgres-integration`.
 
-Exit criteria: tasks persist across restarts; tests pass.
+Delivered: `pg` connection pool, idempotent migration with an `updated_at`
+trigger, a PostgreSQL repository behind the existing repository contract, a
+factory that selects memory or Postgres, and separate `/health` (liveness) and
+`/ready` (readiness) endpoints. Local dev stack is in
+`containers/postgres/compose.yml`.
+
+Verification:
+
+- `npm test` — 15 passing, 3 integration tests skipped (memory mode)
+- `npm run test:db` — 3/3 passing against PostgreSQL 16
+- task created via API survived a full container stop/start
+- `/health` stayed `200` with DB down; `/ready` returned `503 NOT_READY`;
+  both recovered to `200` after the DB restarted
+- no listeners or containers left running
+
+Exit criteria met: tasks persist across restarts; both test suites pass.
+
+Note: Podman 3.4 emits a harmless CNI firewall-plugin config-version warning
+on this host; the container still becomes healthy.
 
 ### Phase 4 — Podman containerization
 

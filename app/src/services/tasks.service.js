@@ -1,6 +1,6 @@
 'use strict';
 
-const repository = require('../repositories/memory-task.repository');
+const repository = require('../repositories');
 const { tasksCreatedTotal } = require('../metrics');
 const { AppError } = require('../utils/app-error');
 

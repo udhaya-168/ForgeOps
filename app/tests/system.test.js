@@ -32,7 +32,18 @@ test('GET /health returns ok status', async () => {
   assert.equal(body.status, 'ok');
   assert.equal(body.version, config.appVersion);
   assert.equal(body.checks.app, 'ok');
+  assert.equal(body.checks.database, config.dbDriver === 'postgres' ? 'postgres' : 'memory');
   assert.ok(res.headers.get('x-request-id'));
+});
+
+test('GET /ready returns ready in memory mode', async () => {
+  const res = await fetch(`${baseUrl}/ready`);
+  assert.equal(res.status, 200);
+
+  const body = await res.json();
+  assert.equal(body.status, 'ready');
+  assert.equal(body.checks.app, 'ok');
+  assert.equal(body.checks.database, config.dbDriver === 'postgres' ? 'postgres' : 'memory');
 });
 
 test('GET /version returns running version', async () => {
