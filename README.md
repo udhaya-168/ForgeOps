@@ -30,7 +30,8 @@ The platform delivers the **ForgeOps Task Management API**:
 
 - Node.js + Express.js REST API
 - PostgreSQL persistence
-- Health endpoint (`/health`)
+- Liveness endpoint (`/health`)
+- Readiness endpoint (`/ready`)
 - Version endpoint (`/version`)
 - Prometheus metrics endpoint (`/metrics`)
 - Structured logging and centralized error handling
@@ -72,7 +73,21 @@ Full details: [docs/architecture.md](docs/architecture.md)
 - Reverse proxy: Nginx
 - DevSecOps: Trivy, Gitleaks
 - Monitoring: Prometheus, Grafana, Node Exporter
-- Advanced extension: K3s/Kubernetes (only after the core platform works)
+- Advanced extension: K3s/Kubernetes (only after the Podman platform works)
+
+### Runtime strategy
+
+ForgeOps runs in **two stages**, in this order:
+
+1. **Podman first (Phases 4–10).** The complete platform — API, PostgreSQL,
+   Nginx, Gitea, Jenkins, Trivy, Gitleaks, Prometheus, and Grafana — runs as
+   rootless Podman containers on Ubuntu 22.04. This is the primary, verified
+   runtime and the basis for all portfolio evidence.
+2. **Kubernetes later (Phase 11).** K3s manifests are an advanced extension
+   added only after the Podman stack is working and resource measurements allow
+   it. The same OCI images are reused; no application rewrite is needed.
+
+There is no cloud deployment in either stage. Docker never replaces Podman.
 
 ### Repository map
 
@@ -93,9 +108,9 @@ Full details: [docs/architecture.md](docs/architecture.md)
 | Phase | Name | Status |
 |---|---|---|
 | 1 | Linux and Git engineering foundation | Completed |
-| 2 | Node.js application development | In progress — Phase 2.1 complete on `feature/task-api` |
-| 3 | PostgreSQL integration | Planned |
-| 4 | Podman containerization | Planned |
+| 2 | Node.js application development | Completed — merged to `main` in `6587a11` |
+| 3 | PostgreSQL integration | Complete on `feature/postgres-integration` (`3f84513`); merge pending |
+| 4 | Podman containerization | Planned — next milestone |
 | 5 | Gitea source code management | Planned |
 | 6 | Jenkins CI/CD automation | Planned |
 | 7 | Ansible configuration automation | Planned |
@@ -119,7 +134,8 @@ See [AGENTS.md](AGENTS.md) for the full working rules and
 
 ### Getting started
 
-Current milestone: Phase 2.2 — Task CRUD and in-memory repository (planned).
+Current milestone: Phase 4 — Podman containerization (planned). Phase 3 is
+committed on `feature/postgres-integration` and awaits merge to `main`.
 
 The complete 12-phase plan is in
 [docs/learning/learning-roadmap.md](docs/learning/learning-roadmap.md).
@@ -144,5 +160,6 @@ Architecture decisions are recorded in
 
 ### Project status
 
-Phase 1: Completed. Phase 2: In progress — API foundation committed on
-`feature/task-api`; task CRUD is next.
+Phase 1: Completed. Phase 2: Completed and merged. Phase 3: Implemented and
+verified on `feature/postgres-integration`; merge pending. Remaining phases
+will be completed in order with Podman as the primary runtime and K3s last.

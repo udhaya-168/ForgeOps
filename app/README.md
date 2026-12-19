@@ -2,18 +2,16 @@
 
 Node.js + Express service for the ForgeOps platform.
 
-Phase 2.1 currently provides the API foundation:
+The API provides:
 
 - environment-based configuration
-- structured JSON logging
-- request IDs
+- structured JSON logging and request IDs
 - Prometheus metrics
-- health, version, and metrics endpoints
+- health, readiness, version, and metrics endpoints
 - consistent JSON error handling
+- task CRUD with validation
+- a repository contract with in-memory and PostgreSQL implementations
 - automated tests with the Node.js built-in test runner
-
-Task CRUD endpoints are implemented with an in-memory repository. PostgreSQL
-replaces the repository in Phase 3 without changing routes or controllers.
 
 ## Requirements
 
@@ -48,7 +46,8 @@ npm test
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/health` | Application health and uptime |
+| GET | `/health` | Liveness — app process and configured storage driver |
+| GET | `/ready` | Readiness — `200` when usable, `503` when DB is unavailable |
 | GET | `/version` | Running service version |
 | GET | `/metrics` | Prometheus metrics |
 | POST | `/tasks` | Create a task |
@@ -105,4 +104,43 @@ Validation rules:
 | `SERVICE_NAME` | `forgeops-task-api` | Logger/metric service name |
 | `APP_VERSION` | `0.1.0` | Reported release version |
 | `LOG_LEVEL` | `info` | Pino log level |
-| `DATABASE_URL` | empty | Reserved for Phase 3 |
+| `DB_DRIVER` | `memory` or `postgres` | Repository implementation; inferred from `DATABASE_URL` |
+| `DATABASE_URL` | empty | PostgreSQL connection string |
+| `DB_POOL_MAX` | `10` | Maximum pooled connections |
+| `DB_POOL_IDLE_MS` | `30000` | Idle connection lifetime |
+| `DB_CONNECTION_TIMEOUT_MS` | `5000` | Connection acquisition timeout |
+
+`.env` is loaded automatically by the npm scripts using Node's
+`--env-file-if-exists` flag. No dotenv package is needed.
+
+## Database (Phase 3)
+
+The in-memory repository is the default, so `npm test` needs no database.
+
+To use PostgreSQL locally:
+
+```bash
+# From the repository root
+cd containers/postgres
+POSTGRES_PASSWORD=change-me-locally podman-compose up -d
+
+# From app/
+cd ../../app
+cat > .env <<'EOF'
+DB_DRIVER=postgres
+DATABASE_URL=postgres://forgeops:change-me-locally@127.0.0.1:5432/forgeops
+EOF
+npm run db:migrate
+npm run test:db
+npm start
+```
+
+Expected: `npm run test:db` runs three integration tests against real
+PostgreSQL. `npm test` still runs the memory-mode suite.
+
+Schema: [`db/migrations/001_create_tasks.sql`](db/migrations/001_create_tasks.sql).
+It is idempotent and adds a trigger that maintains `updated_at`.
+
+Liveness and readiness are deliberately separate: `/health` stays `200` even
+if the database is down, while `/ready` returns `503` so orchestrators stop
+sending traffic to the app.
