@@ -1,0 +1,5 @@
+#!/bin/sh
+# Force Podman 3.4 into remote mode. podman-compose invokes `podman` with no
+# flags, so a PATH wrapper is the least intrusive way to make the whole
+# pipeline use the mounted host socket.
+exec /usr/bin/podman --remote "$@"
