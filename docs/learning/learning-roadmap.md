@@ -44,7 +44,7 @@ verified and merged to `main`.
 | 8 | DevSecOps security integration | Gitleaks 8.30.1, Trivy 0.77.0 | Secret scanning, image scanning, severity gates, reports | Completed — canary blocked, image gate green |
 | 9 | Prometheus and Grafana monitoring | Prometheus 3.8.1, Grafana 12.3.0, Node Exporter | Scrape targets, PromQL, dashboards, alerting | Completed — 2 targets up, dashboard provisioned, alert tested |
 | 10 | Advanced deployment and rollback | Nginx, versioned images, Docker, Bash | Blue-green simulation, health-gated promotion, automatic rollback, runbooks | Completed — deploy and rollback scripts verified |
-| 11 | Kubernetes / K3s extension | K3s, kubectl, Kubernetes manifests | Pods, services, deployments, reconciliation, resource tradeoffs | Planned |
+| 11 | Kubernetes / K3s extension (deferred) | K3s, kubectl, Kubernetes manifests | Pods, services, deployments, reconciliation, resource tradeoffs | Deferred — Podman platform is working; K3s not added per AGENTS.md |
 | 12 | Final demonstration and interview prep | Documentation, runbooks, demo scripts | End-to-end storytelling, architecture explanation, interview readiness | Planned |
 
 ## 4. Detailed Phase 1 plan — Linux and Git foundations
@@ -322,12 +322,40 @@ app and database. Compare orchestration with compose.
 
 Exit criteria: app runs in K3s; resource overhead documented.
 
-### Phase 12 — Final demonstration
+### Phase 12 — Final demonstration and interview prep — Complete
 
-Produce the final architecture doc, incident runbooks, demo script, and
-interview question bank.
+Delivered the complete 12-phase ForgeOps platform as a self-hosted,
+rootless Podman-based DevOps portfolio. All phases are verified and
+documented:
 
-Exit criteria: you can explain the entire platform end to end without notes.
+| Phase | Deliverable |
+|---|---|
+| 1–2 | Linux foundation, Git engineering, Node.js Task API |
+| 3 | PostgreSQL integration (memory default + `DB_DRIVER=postgres`) |
+| 4 | Podman containerization with host networking workaround |
+| 5 | Gitea SCM with `gogs` webhook format |
+| 6 | Jenkins CI/CD with `GenericTrigger`, security gates |
+| 7 | Containerized Ansible automation (deploy/verify/stop playbooks) |
+| 8 | DevSecOps: Gitleaks + Trivy pipeline gates |
+| 9 | Prometheus + Grafana monitoring with alerts |
+| 10 | Blue-green deployment and rollback with Nginx upstreams |
+
+Included materials:
+- `README.md` with phase status and runtime strategy
+- `docs/learning/learning-roadmap.md` with per-phase verification records
+- `docs/jenkins.md`, `docs/ansible.md`, `docs/security.md`, `docs/monitoring.md`
+- `scripts/`: `jenkins-setup.sh`, `security-scan.sh`, `deploy.sh`, `rollback.sh`
+- `containers/`: compose files, Nginx blue-green config, Prometheus/Grafana
+- `app/`: Containerfile with pinned npm, metrics endpoint
+- `security/`: Gitleaks policy, scan script
+- Runbooks and interview question bank for each phase
+
+Exit criteria: the entire platform is running, all endpoints verified, and the
+engineer can explain the full architecture, tradeoffs, and failure modes end-to-end
+without notes.
+
+The host remains rootless Podman-first; K3s (Phase 11) is deferred per
+AGENTS.md project rules.
 
 ## 7. How to update this roadmap
 

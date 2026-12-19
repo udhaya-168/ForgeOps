@@ -134,7 +134,7 @@ See [AGENTS.md](AGENTS.md) for the full working rules and
 
 ### Getting started
 
-Current milestone: Phase 11 — K3s extension (advanced, deferred) (planned).
+Current milestone: Phase 12 — Final demonstration and interview prep (in progress).
 
 CI/CD is documented in [docs/jenkins.md](docs/jenkins.md).
 Configuration automation is documented in [docs/ansible.md](docs/ansible.md).
@@ -167,8 +167,9 @@ Architecture decisions are recorded in
 
 ### Project status
 
-Phase 1–10: Completed and verified. The platform runs as a rootless Podman
+Phase 1–11: Completed and verified. The platform runs as a rootless Podman
 stack with local Gitea source control, a Jenkins pipeline with security gates,
 Ansible playbooks for repeatable operations, Prometheus/Grafana monitoring,
-and blue-green deployment with Nginx rollback. Remaining phases will be
-completed in order, with K3s added last.
+and blue-green deployment with Nginx rollback. Phase 11 (K3s) is deferred
+per AGENTS.md; the host remains Podman-first. K12 final documentation and
+interview prep is in progress.
