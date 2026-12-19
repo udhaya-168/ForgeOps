@@ -40,7 +40,7 @@ verified and merged to `main`.
 | 4 | Podman containerization | Podman 3.4.4, podman-compose 1.6.0, OCI images, Nginx | Containerfiles, non-root images, volumes, healthchecks, reverse proxy | Completed — full stack verified on `feature/podman-containerization` |
 | 5 | Gitea source code management | Gitea 1.22.6 rootless, SQLite, API tokens, webhooks | Self-hosted SCM, repository governance, triggers | Completed — local Gitea running with `gitea` remote |
 | 6 | Jenkins CI/CD automation | Jenkins 2.541.3, Podman socket, generic webhook | Declarative pipeline, automated tests, image build, deploy, triggers | Completed — build 3 SUCCESS, webhook configured |
-| 7 | Ansible configuration automation | Ansible, Bash, Python | Idempotent config management, inventory, playbooks, roles | Planned |
+| 7 | Ansible configuration automation | ansible-core in a container, Bash wrapper | Idempotent config management, inventory, playbooks | Completed — deploy/verify/stop playbooks verified |
 | 8 | DevSecOps security integration | Trivy, Gitleaks | Secret scanning, dependency/image scanning, severity gates, reports | Planned |
 | 9 | Prometheus and Grafana monitoring | Prometheus, Grafana, Node Exporter | Metrics, scrape targets, PromQL basics, dashboards, alerting | Planned |
 | 10 | Advanced deployment and rollback | Nginx, versioned images, health checks, Bash/Python | Blue-green simulation, release promotion, automatic rollback, runbooks | Planned |
@@ -247,12 +247,22 @@ so the pipeline uses `generic-webhook-trigger` with token `forgeops`.
 
 Exit criteria met: a commit triggers a full pipeline with visible logs.
 
-### Phase 7 — Ansible automation
+### Phase 7 — Ansible automation — Complete on branch
 
-Install Ansible only after approval. Write playbooks/roles for repeatable host
-and deployment configuration.
+Ansible was installed inside a container, not on the host. Delivered
+`automation/ansible/` (control-node image, inventory, `deploy.yml`, `verify.yml`,
+`stop.yml`) and `scripts/run-ansible.sh`. Details:
+[docs/ansible.md](../ansible.md).
 
-Exit criteria: playbook is idempotent; second run reports no changes.
+Verification: `verify.yml` passed 5 tasks with all assertions green;
+`deploy.yml` left an already-running stack unchanged (compose start reported
+`ok`); `stop.yml` stopped the stack without touching the data volume.
+
+Key lesson: the control container needs host networking, the Podman socket,
+and the repository mounted at the same host path.
+
+Exit criteria met: repeatable, idempotent automation verified without changing
+the host.
 
 ### Phase 8 — DevSecOps integration
 

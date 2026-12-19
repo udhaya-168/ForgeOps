@@ -1,0 +1,37 @@
+---
+- name: Verify the ForgeOps runtime
+  hosts: local
+  gather_facts: false
+
+  tasks:
+    - name: Wait for readiness through Nginx
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8080/ready
+        status_code: 200
+      register: ready
+      until: ready.status is defined and ready.status == 200
+      retries: 30
+      delay: 2
+
+    - name: Read the liveness payload
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8080/health
+        return_content: true
+      register: health
+
+    - name: Assert the database check is healthy
+      ansible.builtin.assert:
+        that:
+          - health.json.status == 'ok'
+          - health.json.checks.database == 'postgres'
+        fail_msg: "Unexpected health payload: {{ health.content }}"
+
+    - name: Read tasks through Nginx
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8080/tasks
+        return_content: true
+      register: task_list
+
+    - name: Report task list
+      ansible.builtin.debug:
+        var: task_list.json

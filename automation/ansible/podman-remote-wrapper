@@ -1,0 +1,4 @@
+#!/bin/sh
+# Podman 3.4 needs an explicit --remote flag to use the mounted host socket.
+# podman-compose calls `podman` without flags, so this PATH wrapper covers it.
+exec /usr/bin/podman --remote "$@"

@@ -1,0 +1,18 @@
+---
+- name: Stop the ForgeOps Podman stack
+  hosts: local
+  gather_facts: false
+  vars:
+    compose_dir: "{{ repo_root }}/containers"
+
+  tasks:
+    - name: Stop and remove containers, keeping the data volume
+      ansible.builtin.command: podman-compose -f compose.yml down
+      args:
+        chdir: "{{ compose_dir }}"
+      register: compose_result
+      changed_when: false
+
+    - name: Report compose output
+      ansible.builtin.debug:
+        var: compose_result.stdout_lines

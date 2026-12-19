@@ -63,6 +63,8 @@ curl -fsS http://127.0.0.1:8082/job/forgeops-pipeline/1/consoleText | tail -n 30
   `generic-webhook-trigger`
 - Gitea webhook created with gogs payload to
   `http://127.0.0.1:8082/generic-webhook-trigger/invoke?token=forgeops`
+- After allowing the loopback target in Gitea, a normal push to Gitea main
+  auto-triggered build 5 with cause `Triggered by Gitea push`
 - Pipeline build 3 result: **SUCCESS** — 15 tests passed (3 skipped in memory
   mode), image tagged `forgeops-task-api:ci-3`, stack deployed, `/health` and
   `/tasks` verified through Nginx
@@ -79,6 +81,7 @@ curl -fsS http://127.0.0.1:8082/job/forgeops-pipeline/1/consoleText | tail -n 30
 | `No valid crumb` | CSRF token missing | Use cookie jar + crumb for script console calls |
 | Build cannot find `$WORKSPACE/app` | Jenkins home not mounted at same host path | Check `JENKINS_HOME` in compose |
 | Webhook 404 | Trigger not registered yet | Run the pipeline once manually |
+| Gitea log: `webhook can only call allowed HTTP servers` | Loopback target blocked | Set `GITEA__webhook__ALLOWED_HOST_LIST=127.0.0.1` and restart Gitea |
 | Plugin security warnings | Transitive plugin advisories | Pin or update plugins before any non-local use |
 
 ## Interview preparation
