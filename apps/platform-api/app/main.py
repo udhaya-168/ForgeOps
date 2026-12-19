@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import __version__
 from .config import Settings, get_settings
 from .db import connect, count_users, init_db, seed_admin
-from .routers import audit, auth, health, summary, users
+from .routers import alerts, audit, auth, health, summary, users
 from .security import LoginThrottle
 
 logger = logging.getLogger("forgeops.platform_api")
@@ -96,6 +96,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(health.router)
     app.include_router(summary.router)
+    app.include_router(alerts.router)
     app.include_router(audit.router)
     app.include_router(users.router)
 

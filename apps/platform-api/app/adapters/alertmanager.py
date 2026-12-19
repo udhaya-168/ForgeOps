@@ -42,3 +42,14 @@ class AlertmanagerAdapter(ServiceAdapter):
             {"active_alerts": len(alerts)},
             "active, unsilenced alerts",
         )
+
+    async def list_alerts(self) -> list[dict]:
+        """Return active Alertmanager alerts as plain dicts."""
+        async with self._client() as client:
+            response = await client.get(
+                "/api/v2/alerts",
+                params={"active": "true", "silenced": "false", "inhibited": "false"},
+            )
+            response.raise_for_status()
+            data = response.json()
+            return data if isinstance(data, list) else []
