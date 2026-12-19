@@ -354,8 +354,24 @@ Exit criteria: the entire platform is running, all endpoints verified, and the
 engineer can explain the full architecture, tradeoffs, and failure modes end-to-end
 without notes.
 
+Final verified runtime (all in rootless Podman):
+
+| Service | URL | Verified response |
+|---|---|---|
+| Task API via Nginx | http://127.0.0.1:8080 | `/health` 200, `/ready` 200, `/tasks` 200, `/metrics` 200 |
+| Gitea | http://127.0.0.1:3001 | 200 |
+| Grafana | http://127.0.0.1:3002 | 200 (`api/health`) |
+| Jenkins | http://127.0.0.1:8082 | 302 to login (expected) |
+| Prometheus | http://127.0.0.1:9090 | 200, both targets `up` |
+| Node Exporter | http://127.0.0.1:9100 | 200 |
+
 The host remains rootless Podman-first; K3s (Phase 11) is deferred per
 AGENTS.md project rules.
+
+Known local issue: `containers/nginx/nginx.conf` is mounted at
+`/etc/nginx/conf.d/default.conf`, so it must stay a server block (an `upstream`
+plus `server`), not a full `http {}` configuration. The running Nginx currently
+uses an earlier checkout; fix the file before the next full redeploy.
 
 ## 7. How to update this roadmap
 

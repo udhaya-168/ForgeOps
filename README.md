@@ -136,6 +136,21 @@ See [AGENTS.md](AGENTS.md) for the full working rules and
 
 Current milestone: Phase 12 — Final demonstration and interview prep (in progress).
 
+### Local access
+
+All services run locally in rootless Podman on this host:
+
+| Service | URL | Login |
+|---|---|---|
+| Task API (via Nginx) | http://127.0.0.1:8080 | none |
+| Gitea | http://127.0.0.1:3001 | local admin (see `containers/gitea`) |
+| Grafana | http://127.0.0.1:3002 | local admin (see `containers/monitoring`) |
+| Jenkins | http://127.0.0.1:8082 | local user account |
+| Prometheus | http://127.0.0.1:9090 | none |
+
+Credentials are local-development defaults configured in the compose files;
+they are not production secrets.
+
 CI/CD is documented in [docs/jenkins.md](docs/jenkins.md).
 Configuration automation is documented in [docs/ansible.md](docs/ansible.md).
 Security gates are documented in [docs/security.md](docs/security.md).

@@ -1,0 +1,26 @@
+groups:
+  - name: forgeops.rules
+    rules:
+      - alert: ForgeOpsAPIDown
+        expr: up{job="forgeops-api"} == 0
+        for: 15s
+        labels:
+          severity: critical
+          service: forgeops-task-api
+        annotations:
+          summary: ForgeOps API scrape target is down
+          description: >-
+            Prometheus cannot scrape the Task API through Nginx at
+            127.0.0.1:8080 for more than 15 seconds.
+
+      - alert: ForgeOpsHighErrorRate
+        expr: >-
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+          / clamp_min(sum(rate(http_requests_total[5m])), 0.001) > 0.05
+        for: 1m
+        labels:
+          severity: warning
+          service: forgeops-task-api
+        annotations:
+          summary: ForgeOps API 5xx rate is high
+          description: More than 5% of requests returned 5xx over 5 minutes.
