@@ -14,6 +14,9 @@ services:
       GITEA__server__SSH_PORT: "2222"
       GITEA__service__DISABLE_REGISTRATION: "true"
       GITEA__security__INSTALL_LOCK: "true"
+      # Gitea blocks loopback webhook targets by default. Jenkins is local,
+      # so allow this single host only.
+      GITEA__webhook__ALLOWED_HOST_LIST: 127.0.0.1
     volumes:
       - forgeops-gitea-data:/var/lib/gitea
       - forgeops-gitea-config:/etc/gitea
