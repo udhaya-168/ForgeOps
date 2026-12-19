@@ -54,9 +54,9 @@ Use these lessons in order, adapted to the task size:
 
 ## Git workflow
 - Use a feature branch per milestone.
-- Current foundation branch: `feature/project-foundation`.
+- Follow `docs/git-workflow.md` for branch names, commit messages, and merges.
 - Preserve the initial commit `728de63`.
-- No automatic commits. Explain changes and let the user commit.
+- No automatic commits. Explain changes and let the user approve commits.
 
 ## Phase order (do not skip)
 1. Linux and Git engineering foundation

@@ -58,7 +58,7 @@ git status --short --branch
 git log --oneline -n 5
 ```
 
-Expected: branch `feature/project-foundation`, clean tree, initial commit present.
+Expected: current milestone feature branch, clean tree, initial commit present.
 
 ### Software versions
 
@@ -122,3 +122,28 @@ If this returns an error or `false`, stop and troubleshoot before container work
 - No system configuration changes without explicit approval.
 - No privileged commands without explicit approval.
 - Record new tool versions here when introduced.
+
+## 8. Automated baseline verification
+
+The manual commands above are kept for learning. For a repeatable read-only
+check, run:
+
+```bash
+./scripts/verify-environment.sh
+```
+
+The script:
+
+- reports the current Git state,
+- reports installed and missing tools,
+- captures CPU, memory, disk, ports, and rootless Podman status,
+- does not install software,
+- does not start services,
+- does not write files.
+
+Expected baseline highlights:
+
+- Rootless: `true`
+- Later-phase tools reported as `not installed`
+- No ForgeOps containers running during Phase 1
+- Clean Git working tree after each committed milestone

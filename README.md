@@ -114,14 +114,24 @@ Every implementation includes:
 concept, architecture, implementation, commands, testing,
 troubleshooting, interview preparation, documentation, and Git guidance.
 
-See [AGENTS.md](AGENTS.md) for the full working rules.
+See [AGENTS.md](AGENTS.md) for the full working rules and
+[docs/git-workflow.md](docs/git-workflow.md) for branch and commit conventions.
 
 ### Getting started
 
-Current milestone: Phase 1.1 — repository foundation and documentation.
+Current milestone: Phase 1.2 — Git workflow and environment verification.
 
-Environment setup and verification commands are documented in
+Git branch, commit, and merge rules are documented in
+[docs/git-workflow.md](docs/git-workflow.md).
+
+Environment setup, baseline, and manual verification commands are documented in
 [docs/setup.md](docs/setup.md).
+
+Run the read-only environment check with:
+
+```bash
+./scripts/verify-environment.sh
+```
 
 Architecture decisions are recorded in
 [docs/decisions/ADR-0001-initial-architecture.md](docs/decisions/ADR-0001-initial-architecture.md).
