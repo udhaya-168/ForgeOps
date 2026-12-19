@@ -2,14 +2,13 @@ pipeline {
     agent any
 
     options {
-        timestamps()
         buildDiscarder(logRotator(numToKeepStr: '5'))
     }
 
     // Gitea sends a gogs-format payload. The first manual run registers this
     // trigger; later pushes to Gitea main start builds automatically.
     triggers {
-        genericTrigger(
+        GenericTrigger(
             genericVariables: [[key: 'giteaRef', value: '$.ref']],
             causeString: 'Triggered by Gitea push',
             token: 'forgeops',
