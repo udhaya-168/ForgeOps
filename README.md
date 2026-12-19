@@ -92,8 +92,8 @@ Full details: [docs/architecture.md](docs/architecture.md)
 
 | Phase | Name | Status |
 |---|---|---|
-| 1 | Linux and Git engineering foundation | In progress |
-| 2 | Node.js application development | Planned |
+| 1 | Linux and Git engineering foundation | Completed |
+| 2 | Node.js application development | In progress — Phase 2.1 complete on `feature/task-api` |
 | 3 | PostgreSQL integration | Planned |
 | 4 | Podman containerization | Planned |
 | 5 | Gitea source code management | Planned |
@@ -119,7 +119,13 @@ See [AGENTS.md](AGENTS.md) for the full working rules and
 
 ### Getting started
 
-Current milestone: Phase 1.2 — Git workflow and environment verification.
+Current milestone: Phase 2.2 — Task CRUD and in-memory repository (planned).
+
+The complete 12-phase plan is in
+[docs/learning/learning-roadmap.md](docs/learning/learning-roadmap.md).
+
+Phase 1 teaching notes are in
+[docs/learning/phase-01-linux-git.md](docs/learning/phase-01-linux-git.md).
 
 Git branch, commit, and merge rules are documented in
 [docs/git-workflow.md](docs/git-workflow.md).
@@ -138,4 +144,5 @@ Architecture decisions are recorded in
 
 ### Project status
 
-Phase 1: Development environment and repository foundation.
+Phase 1: Completed. Phase 2: In progress — API foundation committed on
+`feature/task-api`; task CRUD is next.
