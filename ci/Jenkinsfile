@@ -1,0 +1,84 @@
+pipeline {
+    agent any
+
+    options {
+        timestamps()
+        buildDiscarder(logRotator(numToKeepStr: '5'))
+    }
+
+    // Gitea sends a gogs-format payload. The first manual run registers this
+    // trigger; later pushes to Gitea main start builds automatically.
+    triggers {
+        genericTrigger(
+            genericVariables: [[key: 'giteaRef', value: '$.ref']],
+            causeString: 'Triggered by Gitea push',
+            token: 'forgeops',
+            printContributedVariables: false,
+            printPostContent: false
+        )
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                echo "Checking out ${env.GIT_BRANCH ?: 'main'} from local Gitea"
+                checkout scm
+            }
+        }
+
+        stage('Unit tests') {
+            steps {
+                // Podman runs on the host; WORKSPACE is the same absolute path
+                // on host and container because Jenkins home is bind-mounted.
+                sh '''
+                    podman run --rm \
+                      -v "$WORKSPACE/app:/app" \
+                      -w /app \
+                      docker.io/library/node:22-alpine \
+                      sh -c 'npm ci && npm test'
+                '''
+            }
+        }
+
+        stage('Build image') {
+            steps {
+                sh '''
+                    podman build \
+                      -t "forgeops-task-api:ci-${BUILD_NUMBER}" \
+                      -f "$WORKSPACE/app/Containerfile" \
+                      "$WORKSPACE/app"
+                '''
+            }
+        }
+
+        stage('Deploy') {
+            steps {
+                sh '''
+                    cd "$WORKSPACE/containers"
+                    POSTGRES_PASSWORD="$POSTGRES_PASSWORD" podman-compose -f compose.yml up -d
+                '''
+            }
+        }
+
+        stage('Verify') {
+            steps {
+                sh '''
+                    for i in $(seq 1 30); do
+                      if curl -fsS http://127.0.0.1:8080/ready >/dev/null 2>&1; then break; fi
+                      sleep 2
+                    done
+                    echo "=== health ==="
+                    curl -fsS http://127.0.0.1:8080/health | python3 -m json.tool
+                    echo "=== tasks ==="
+                    curl -fsS http://127.0.0.1:8080/tasks | python3 -m json.tool
+                '''
+            }
+        }
+    }
+
+    post {
+        always {
+            echo "Build ${BUILD_NUMBER} finished: ${currentBuild.result ?: 'SUCCESS'}"
+        }
+    }
+}
