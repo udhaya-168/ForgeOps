@@ -12,7 +12,8 @@ Phase 2.1 currently provides the API foundation:
 - consistent JSON error handling
 - automated tests with the Node.js built-in test runner
 
-Task CRUD endpoints are added in Phase 2.2. PostgreSQL persistence is added in Phase 3.
+Task CRUD endpoints are implemented with an in-memory repository. PostgreSQL
+replaces the repository in Phase 3 without changing routes or controllers.
 
 ## Requirements
 
@@ -50,8 +51,49 @@ npm test
 | GET | `/health` | Application health and uptime |
 | GET | `/version` | Running service version |
 | GET | `/metrics` | Prometheus metrics |
+| POST | `/tasks` | Create a task |
+| GET | `/tasks` | List all tasks |
+| GET | `/tasks/:id` | Get one task |
+| PATCH | `/tasks/:id` | Update one or more task fields |
+| DELETE | `/tasks/:id` | Delete a task |
 
 All responses include an `X-Request-Id` header for log correlation.
+
+### Task examples
+
+Create:
+
+```bash
+curl -s -X POST http://127.0.0.1:3000/tasks \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Prepare Grafana dashboard","description":"Phase 9"}' \
+  | python3 -m json.tool
+```
+
+Update:
+
+```bash
+curl -s -X PATCH http://127.0.0.1:3000/tasks/<id> \
+  -H 'Content-Type: application/json' \
+  -d '{"completed":true}' | python3 -m json.tool
+```
+
+Delete:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' \
+  -X DELETE http://127.0.0.1:3000/tasks/<id>
+```
+
+Expected delete status: `204`.
+
+Validation rules:
+
+- `title` is required on create, must be a non-empty string, max 120 characters.
+- `description` is optional, max 500 characters.
+- `completed` is optional and must be a boolean.
+- `PATCH` requires at least one allowed field.
+- Unknown fields return `400 VALIDATION_ERROR`.
 
 ## Configuration
 

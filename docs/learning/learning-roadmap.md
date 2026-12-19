@@ -35,7 +35,7 @@ verified and merged to `main`.
 | Phase | Name | Technologies | Learning objectives | Status |
 |---|---|---|---|---|
 | 1 | Linux and Git engineering foundation | Ubuntu 22.04, Bash, Git, rootless Podman, systemd, journald | Linux architecture, filesystem hierarchy, permissions, processes, logs, Git repos/commits/branches, rootless containers | Completed (engineering merged to `main`; learning docs finalized in this milestone) |
-| 2 | Node.js application development | Node.js 22, Express.js, npm, `node:test`, Pino, prom-client | REST APIs, environment config, structured logging, metrics, error handling, automated tests | In progress — Phase 2.1 complete on `feature/task-api`; Phase 2.2 planned |
+| 2 | Node.js application development | Node.js 22, Express.js, npm, `node:test`, Pino, prom-client | REST APIs, environment config, structured logging, metrics, error handling, automated tests | In progress — 2.1 and 2.2 complete on `feature/task-api` (14/14 tests passing); 2.3 merge pending |
 | 3 | PostgreSQL integration | PostgreSQL, environment variables, connection config | Data modeling, persistence, connection handling, DB health checks | Planned |
 | 4 | Podman containerization | Podman 3.4.4, podman-compose 1.6.0, OCI images, Nginx | Containerfiles, non-root images, volumes, networks, healthchecks, reverse proxy | Planned |
 | 5 | Gitea source code management | Gitea, Git over HTTP/SSH, webhooks | Self-hosted SCM, repository governance, triggers | Planned |
@@ -130,7 +130,7 @@ Verification completed:
 - live curl checks for all endpoints
 - `node_modules/` and `.env` confirmed ignored
 
-### Phase 2.2 — Task CRUD — Planned
+### Phase 2.2 — Task CRUD — Complete on branch
 
 Deliverables:
 
@@ -140,18 +140,26 @@ Deliverables:
 - tests for success and failure cases
 - task-created metric increment
 
+Verification completed:
+
+- `npm test` — 14/14 passing
+- live curl smoke test: create, list, patch, delete (`204`), repeat delete (`404`),
+  validation (`400`), and `forgeops_tasks_created_total` metric
+- no new npm dependencies added
+- port 3000 released after test server stopped
+
 Why in-memory first: Phase 3 will replace the repository implementation with
 PostgreSQL without changing controllers or routes. This teaches the repository
 pattern and avoids rework.
 
-### Phase 2.3 — Documentation and merge — Planned
+### Phase 2.3 — Documentation and merge — In progress
 
 Deliverables:
 
-- update `app/README.md` with CRUD endpoints
-- update phase tracker
-- review diff
-- merge into `main` with `--no-ff`
+- update `app/README.md` with CRUD endpoints — DONE
+- update phase tracker — DONE
+- review diff — DONE
+- merge into `main` with `--no-ff` — PENDING
 
 Exit criteria for Phase 2:
 

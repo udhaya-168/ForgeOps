@@ -5,6 +5,7 @@ const { requestContext } = require('./middleware/request-context');
 const { notFound } = require('./middleware/not-found');
 const { errorHandler } = require('./middleware/error-handler');
 const { systemRoutes } = require('./routes/system.routes');
+const { taskRoutes } = require('./routes/tasks.routes');
 
 function createApp() {
   const app = express();
@@ -14,6 +15,7 @@ function createApp() {
   app.use(express.json({ limit: '16kb' }));
 
   app.use('/', systemRoutes);
+  app.use('/tasks', taskRoutes);
 
   app.use(notFound);
   app.use(errorHandler);
