@@ -54,8 +54,8 @@ now pins `npm@12.2.3`, which removes the finding.
 ## Testing performed
 
 - Clean repository: Gitleaks exit 0, `no leaks found`
-- Planted canary `TEST_SECRET_123456` in a scratch directory: Gitleaks exit 1
-  with `leaks found: 1` — proving the gate blocks
+- Planted a canary (`TEST_SECRET_` followed by six digits) in a scratch
+  directory: Gitleaks exit 1 with `leaks found: 1` — proving the gate blocks
 - Original app image: Trivy exit 1 with CRITICAL CVE-2026-137199
 - Rebuilt image with pinned npm: Trivy exit 0, no CRITICAL findings
 - Reports written to `security/reports/`, tar artifacts removed afterward
