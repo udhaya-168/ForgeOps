@@ -2,53 +2,130 @@
 
 ## Self-Hosted Enterprise DevOps Automation Platform
 
-### Project Objective
+ForgeOps is a local, self-hosted DevOps platform that automates the software
+delivery lifecycle: source control, continuous integration, containerization,
+security scanning, deployment, monitoring, and rollback.
 
-Build a complete self-hosted DevOps platform
-using Ubuntu 22.04.
+The project is also a structured learning environment for DevOps, DevSecOps,
+and Site Reliability Engineering (SRE).
 
-The platform automates application development,
-testing, security scanning, deployment and monitoring.
+### Project objective
 
-### Infrastructure
+Build an enterprise-style platform locally that demonstrates:
 
-- Ubuntu 22.04
-- Podman
-- Rootless containers
+1. Source Code Management (Git + Gitea)
+2. Continuous Integration (Jenkins + Declarative Pipeline)
+3. Continuous Delivery (versioned releases, local deployment, rollback)
+4. Containerization (Podman, Podman Compose, OCI images)
+5. Configuration automation (Ansible, Bash, Python)
+6. Application deployment (Nginx reverse proxy, health checks)
+7. Security scanning (Trivy, Gitleaks)
+8. Infrastructure monitoring (Prometheus, Node Exporter)
+9. Application observability (metrics, structured logs)
+10. Automated rollback and incident troubleshooting
 
-### Technology Stack
+### Core application
 
-- Git
-- Gitea
-- Jenkins
-- Python
-- Bash
-- Podman
-- Ansible
-- Nginx
-- Trivy
-- Gitleaks
-- Prometheus
-- Grafana
-- Kubernetes
+The platform delivers the **ForgeOps Task Management API**:
 
-### Core Modules
+- Node.js + Express.js REST API
+- PostgreSQL persistence
+- Health endpoint (`/health`)
+- Version endpoint (`/version`)
+- Prometheus metrics endpoint (`/metrics`)
+- Structured logging and centralized error handling
+- Environment-based configuration
+- Input validation
+- Automated tests
+- Non-root container image
 
-1. Source Code Management
-2. Continuous Integration
-3. Continuous Delivery
-4. Container Management
-5. Configuration Automation
-6. DevSecOps Integration
-7. Infrastructure Monitoring
-8. Deployment and Rollback
+### Strict constraints
 
-### Deployment Strategy
+- Platform: Ubuntu 22.04 LTS
+- Containers: rootless Podman and Podman Compose
+- Deployment: local/self-hosted only
+- No AWS, Azure, GCP, or cloud deployment
+- Do not replace Podman with Docker
+- Introduce heavyweight tools only when needed
+- Measure CPU and RAM when adding components
 
-Local self-hosted infrastructure.
+### Architecture overview
 
-No cloud deployment.
+Developer → Git/Gitea → Jenkins →
+Test + Security Scans → Podman Image Build →
+Local Deployment (app + PostgreSQL + Nginx) →
+Health Verification → Release or Rollback
 
-### Project Status
+Observability runs alongside the platform:
 
-Phase 1: Development Environment Setup
+App `/metrics` + Node Exporter → Prometheus → Grafana
+
+Full details: [docs/architecture.md](docs/architecture.md)
+
+### Technology stack
+
+- Source control: Git, Gitea
+- Application: Node.js, Express.js, PostgreSQL
+- CI/CD: Jenkins, Jenkins Declarative Pipeline
+- Containerization: Podman, Podman Compose, OCI images
+- Automation: Ansible, Bash, Python
+- Reverse proxy: Nginx
+- DevSecOps: Trivy, Gitleaks
+- Monitoring: Prometheus, Grafana, Node Exporter
+- Advanced extension: K3s/Kubernetes (only after the core platform works)
+
+### Repository map
+
+- `app/` — Task Management API source and tests
+- `automation/` — Ansible, Bash, Python automation
+- `ci/` — Jenkins pipeline and CI helpers
+- `containers/` — Containerfiles and compose files
+- `deployment/` — environment-specific deployment assets
+- `docs/` — architecture, setup, decisions, runbooks, troubleshooting
+- `kubernetes/` — K3s/Kubernetes manifests (advanced extension)
+- `monitoring/` — Prometheus/Grafana/exporter configuration
+- `scripts/` — reusable helper scripts
+- `security/` — scan policies and scan reports
+- `tests/` — cross-component tests
+
+### Development phases
+
+| Phase | Name | Status |
+|---|---|---|
+| 1 | Linux and Git engineering foundation | In progress |
+| 2 | Node.js application development | Planned |
+| 3 | PostgreSQL integration | Planned |
+| 4 | Podman containerization | Planned |
+| 5 | Gitea source code management | Planned |
+| 6 | Jenkins CI/CD automation | Planned |
+| 7 | Ansible configuration automation | Planned |
+| 8 | DevSecOps security integration | Planned |
+| 9 | Prometheus and Grafana monitoring | Planned |
+| 10 | Advanced deployment and rollback | Planned |
+| 11 | Kubernetes / K3s (advanced extension) | Planned |
+| 12 | Final demonstration, documentation, interview prep | Planned |
+
+### Implementation rules
+
+Work happens in small, verified milestones. Before implementation:
+inspect, explain, propose, and wait for approval.
+
+Every implementation includes:
+concept, architecture, implementation, commands, testing,
+troubleshooting, interview preparation, documentation, and Git guidance.
+
+See [AGENTS.md](AGENTS.md) for the full working rules.
+
+### Getting started
+
+Current milestone: Phase 1.1 — repository foundation and documentation.
+
+Environment setup and verification commands are documented in
+[docs/setup.md](docs/setup.md).
+
+Architecture decisions are recorded in
+[docs/decisions/ADR-0001-initial-architecture.md](docs/decisions/ADR-0001-initial-architecture.md).
+
+### Project status
+
+Phase 1: Development environment and repository foundation.

@@ -28,3 +28,53 @@ build/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+coverage/
+.npm/
+.nyc_output/
+
+# Testing and reports
+test-results/
+reports/
+*.xml
+junit.xml
+
+# Containers and local runtime data
+.containers/
+podman-compose.override.yml
+compose.override.yml
+*.local.yml
+data/
+volumes/
+
+# Ansible
+*.retry
+ansible/.vault_pass
+ansible/vault/
+ansible/inventory/*.local
+
+# Terraform (if introduced later)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+crash.log
+crash.*.log
+
+# Security scan outputs
+gitleaks-report.json
+trivy-report.json
+trivy-results/
+scan-reports/
+
+# Kubernetes local secrets (if introduced later)
+kubernetes/*.local.yaml
+kubernetes/*.local.yml
+kubernetes/secrets/
+kubeconfig-local
