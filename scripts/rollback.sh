@@ -1,75 +1,76 @@
 #!/usr/bin/env bash
-# Rollback script for ForgeOps blue-green deployment.
+# Roll back the last blue-green promotion.
 #
-# What it does:
-#   1. Swaps Nginx upstream back from "blue" to "green"
-#   2. Tears down the blue API container
-#   3. Verifies traffic through Nginx after rollback
-#
-# Conventions:
-#   - The "green" backend is the currently serving one
-#   - The "blue" container was created by scripts/deploy.sh
+# Swaps api_green/api_blue back in nginx.conf, reloads Nginx, verifies traffic,
+# and only then removes the candidate container. Fails safely if verification
+# does not pass (the candidate is kept so it can still serve).
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-NGINX_DIR="${ROOT_DIR}/containers/nginx"
+NGINX_CONF="${ROOT_DIR}/containers/nginx/nginx.conf"
+RELEASE_LOG="${ROOT_DIR}/deployment/releases.log"
+CANDIDATE_NAME="forgeops-api-candidate"
 
-echo "=== Blue-Green Rollback ==="
+mkdir -p "$(dirname "${RELEASE_LOG}")"
 
-# Determine current ports: read nginx.conf to find api_green port
-GREEN_PORT=3000
-if grep -q 'server 127.0.0.1:' "${NGINX_DIR}/nginx.conf" 2>/dev/null; then
-  GREEN_PORT=$(grep 'server 127.0.0.1:' "${NGINX_DIR}/nginx.conf" | head -1 | sed 's/.*server 127.0.0.1://' | sed 's/;//' | head -1)
+log_release() {
+  echo "$(date -Is) $*" | tee -a "${RELEASE_LOG}"
+}
+
+upstream_port() {
+  awk "/upstream $1 /,/}/" "${NGINX_CONF}" \
+    | grep -oE '127\.0\.0\.1:[0-9]+' | head -n1 | cut -d: -f2
+}
+
+swap_upstreams() {
+  local green="$1" blue="$2" tmp
+  tmp="$(mktemp)"
+  sed -e "s/127.0.0.1:${green}/127.0.0.1:__A__/" \
+      -e "s/127.0.0.1:${blue}/127.0.0.1:__B__/" \
+      "${NGINX_CONF}" \
+    | sed -e "s/127.0.0.1:__A__/127.0.0.1:${blue}/" \
+          -e "s/127.0.0.1:__B__/127.0.0.1:${green}/" > "${tmp}"
+  mv "${tmp}" "${NGINX_CONF}"
+}
+
+GREEN_PORT="$(upstream_port api_green)"
+BLUE_PORT="$(upstream_port api_blue)"
+
+if [ -z "${GREEN_PORT}" ] || [ -z "${BLUE_PORT}" ] || [ "${GREEN_PORT}" = "${BLUE_PORT}" ]; then
+  echo "ERROR: could not read distinct upstream ports from ${NGINX_CONF}" >&2
+  exit 1
 fi
 
-BLUE_PORT=$((GREEN_PORT + 1))
+echo "=== Blue-green rollback ==="
+echo "Serving (green): ${GREEN_PORT}   Previous (blue): ${BLUE_PORT}"
 
-echo "Current green port: ${GREEN_PORT}"
-echo "Candidate blue port: ${BLUE_PORT}"
+echo "-> Swapping upstreams back"
+swap_upstreams "${GREEN_PORT}" "${BLUE_PORT}"
 
-# 1. Switch Nginx upstream back to green
-echo "-> Switching Nginx upstream to green (port ${GREEN_PORT})"
-
-NGINX_CONF="${NGINX_DIR}/nginx.conf"
-TMP_CONF=$(mktemp)
-
-# Replace the current (blue) port with the green port in api_green
-# and move the old port to api_blue for future reference
-sed "s/server 127.0.0.1:${GREEN_PORT}/server 127.0.0.1:${GREEN_PORT}/" \
-    "${NGINX_CONF}" > "${TMP_CONF}"
-
-# If there's an api_blue reference, clean it up or keep it for next cycle
-# For simplicity, just ensure api_green points to the known good port
-cp "${TMP_CONF}" "${NGINX_CONF}"
-rm -f "${TMP_CONF}"
-
-# Reload nginx
-if ! podman exec forgeops-nginx nginx -s reload 2>&1; then
-  echo "⚠ Nginx reload failed; trying restart"
-  podman restart forgeops-nginx >/dev/null 2>&1 || true
+if ! podman exec forgeops-nginx nginx -t >/dev/null 2>&1; then
+  echo "-> Nginx config invalid after swap; restoring"
+  swap_upstreams "${GREEN_PORT}" "${BLUE_PORT}"
+  exit 1
 fi
-echo "✓ Nginx reloaded"
 
-# 2. Tear down the blue API container
-echo "-> Tearing down blue container"
-podman stop forgeops-api-blue >/dev/null 2>&1 || true
-podman rm forgeops-api-blue >/dev/null 2>&1 || true
-echo "✓ Blue container removed"
+podman exec forgeops-nginx nginx -s reload >/dev/null
+echo "   Nginx reloaded"
 
-# 3. Verify traffic through Nginx
-echo "-> Verifying traffic after rollback"
+echo "-> Verifying through Nginx"
 for i in $(seq 1 15); do
-  code=$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080/health" 2>/dev/null || echo "000")
-  if [ "$code" = "200" ]; then
-    echo "✓ Nginx health check passing after rollback"
-    break
+  code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/health || true)"
+  if [ "${code}" = "200" ]; then
+    echo "   verified after ${i} checks"
+    echo "-> Removing candidate container"
+    podman stop "${CANDIDATE_NAME}" >/dev/null 2>&1 || true
+    podman rm "${CANDIDATE_NAME}" >/dev/null 2>&1 || true
+    log_release "ROLLBACK OK serving_port=${BLUE_PORT} retired_port=${GREEN_PORT}"
+    echo "=== Rollback complete ==="
+    exit 0
   fi
-  if [ "$code" != "000" ] && [ "$code" != "001" ]; then
-    echo "✗ Nginx health returned unexpected code after rollback: ${code}"
-    break
-  fi
-  sleep 2
+  sleep 1
 done
 
-echo "=== Rollback complete ==="
-echo "Green backend (port ${GREEN_PORT}) is serving through Nginx on 127.0.0.1:8080"
+log_release "ROLLBACK FAILED verify_port=${BLUE_PORT} (candidate kept)"
+echo "ERROR: verification failed; candidate kept for investigation" >&2
+exit 1

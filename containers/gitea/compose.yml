@@ -10,6 +10,9 @@ services:
       GITEA__database__DB_TYPE: sqlite3
       GITEA__server__ROOT_URL: http://127.0.0.1:3001/
       GITEA__server__HTTP_PORT: "3001"
+      # Loopback only, matching the rest of the platform.
+      GITEA__server__HTTP_ADDR: 127.0.0.1
+      GITEA__server__SSH_LISTEN_HOST: 127.0.0.1
       GITEA__server__SSH_DOMAIN: 127.0.0.1
       GITEA__server__SSH_PORT: "2222"
       GITEA__service__DISABLE_REGISTRATION: "true"
