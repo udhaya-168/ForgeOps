@@ -38,7 +38,7 @@ verified and merged to `main`.
 | 2 | Node.js application development | Node.js 22, Express.js, npm, `node:test`, Pino, prom-client | REST APIs, environment config, structured logging, metrics, error handling, automated tests | Completed — 2.1 and 2.2 merged to `main` in `6587a11` |
 | 3 | PostgreSQL integration | PostgreSQL 16, `pg` pool, migrations, readiness probes | Data modeling, persistence, connection pooling, idempotent migrations, liveness vs readiness | In progress — complete on `feature/postgres-integration`; merge pending |
 | 4 | Podman containerization | Podman 3.4.4, podman-compose 1.6.0, OCI images, Nginx | Containerfiles, non-root images, volumes, healthchecks, reverse proxy | Completed — full stack verified on `feature/podman-containerization` |
-| 5 | Gitea source code management | Gitea, Git over HTTP/SSH, webhooks | Self-hosted SCM, repository governance, triggers | Planned |
+| 5 | Gitea source code management | Gitea 1.22.6 rootless, SQLite, API tokens, webhooks | Self-hosted SCM, repository governance, triggers | Completed — local Gitea running with `gitea` remote |
 | 6 | Jenkins CI/CD automation | Jenkins, Declarative Jenkinsfile | Pipeline stages, test reports, security gates, artifacts, triggers | Planned |
 | 7 | Ansible configuration automation | Ansible, Bash, Python | Idempotent config management, inventory, playbooks, roles | Planned |
 | 8 | DevSecOps security integration | Trivy, Gitleaks | Secret scanning, dependency/image scanning, severity gates, reports | Planned |
@@ -212,12 +212,21 @@ host networking with fixed localhost ports. No system configuration changed.
 Exit criteria met: healthy stack, endpoints work through Nginx, resource usage
 measured.
 
-### Phase 5 — Gitea SCM
+### Phase 5 — Gitea SCM — Complete on branch
 
-Deploy Gitea locally, create the ForgeOps repository, configure access, and
-document HTTP/SSH usage. Add a remote named `origin`.
+Delivered `containers/gitea/compose.yml` (rootless Gitea 1.22.6 on SQLite with
+named volumes) and `scripts/gitea-setup.sh` (admin user, API token, repository,
+remote, push). Details: [docs/gitea.md](../gitea.md).
 
-Exit criteria: code can be pushed/pulled locally; no cloud used.
+Verification: health endpoint returned 200, admin user created, token issued,
+`ForgeOps` repository created, and `main` pushed at `fae9329`. Gitea is exposed
+on `127.0.0.1:3001` (HTTP) and `127.0.0.1:2222` (SSH).
+
+Remote naming: `origin` remains the GitHub portfolio copy; the local Gitea
+remote is named `gitea` to avoid overwriting `origin`.
+
+Exit criteria met: code can be pushed/pulled locally; no cloud used for the
+local source of truth.
 
 ### Phase 6 — Jenkins CI/CD
 
