@@ -27,7 +27,8 @@ RUN chmod +x /usr/bin/jenkins-plugin-cli \
 
 COPY init.groovy.d/01-setup.groovy /usr/share/jenkins/ref/init.groovy.d/01-setup.groovy
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh \
+COPY podman-remote-wrapper /usr/local/bin/podman
+RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/podman \
     && mkdir -p /var/jenkins_home
 
 ENV JENKINS_HOME=/var/jenkins_home \
