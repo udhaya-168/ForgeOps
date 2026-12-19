@@ -41,6 +41,9 @@ coverage/
 # Testing and reports
 test-results/
 reports/
+# Documentation reports are source material, not generated test output.
+!docs/reports/
+!docs/reports/**
 *.xml
 junit.xml
 
