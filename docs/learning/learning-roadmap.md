@@ -1,0 +1,251 @@
+# ForgeOps Learning Roadmap
+
+Last updated: 2026-12-19
+
+This is the master planning document for ForgeOps. It lists all 12 learning
+phases, the technologies used, the learning objectives, the current status,
+and expanded plans for Phase 1 and Phase 2.
+
+ForgeOps is a local, self-hosted DevOps platform. No cloud provider is used.
+Podman runs rootless on Ubuntu 22.04.
+
+## 1. Purpose
+
+The roadmap serves three purposes:
+
+1. **Learning map** — you can see what you will learn and why.
+2. **Execution plan** — each phase has tasks and exit criteria.
+3. **Portfolio evidence** — reviewers can see steady progress from Linux/Git
+   fundamentals to a full DevSecOps/SRE platform.
+
+## 2. Status conventions
+
+| Status | Meaning |
+|---|---|
+| Completed | Implemented, tested, documented, and merged to `main` |
+| In progress | Some milestones are done on a feature branch; work continues |
+| Planned | Not started yet |
+| Blocked | Waiting on approval, hardware, or a prerequisite |
+
+Important: a phase is not "Completed" only because files exist. It must be
+verified and merged to `main`.
+
+## 3. Master phase table
+
+| Phase | Name | Technologies | Learning objectives | Status |
+|---|---|---|---|---|
+| 1 | Linux and Git engineering foundation | Ubuntu 22.04, Bash, Git, rootless Podman, systemd, journald | Linux architecture, filesystem hierarchy, permissions, processes, logs, Git repos/commits/branches, rootless containers | Completed (engineering merged to `main`; learning docs finalized in this milestone) |
+| 2 | Node.js application development | Node.js 22, Express.js, npm, `node:test`, Pino, prom-client | REST APIs, environment config, structured logging, metrics, error handling, automated tests | In progress — Phase 2.1 complete on `feature/task-api`; Phase 2.2 planned |
+| 3 | PostgreSQL integration | PostgreSQL, environment variables, connection config | Data modeling, persistence, connection handling, DB health checks | Planned |
+| 4 | Podman containerization | Podman 3.4.4, podman-compose 1.6.0, OCI images, Nginx | Containerfiles, non-root images, volumes, networks, healthchecks, reverse proxy | Planned |
+| 5 | Gitea source code management | Gitea, Git over HTTP/SSH, webhooks | Self-hosted SCM, repository governance, triggers | Planned |
+| 6 | Jenkins CI/CD automation | Jenkins, Declarative Jenkinsfile | Pipeline stages, test reports, security gates, artifacts, triggers | Planned |
+| 7 | Ansible configuration automation | Ansible, Bash, Python | Idempotent config management, inventory, playbooks, roles | Planned |
+| 8 | DevSecOps security integration | Trivy, Gitleaks | Secret scanning, dependency/image scanning, severity gates, reports | Planned |
+| 9 | Prometheus and Grafana monitoring | Prometheus, Grafana, Node Exporter | Metrics, scrape targets, PromQL basics, dashboards, alerting | Planned |
+| 10 | Advanced deployment and rollback | Nginx, versioned images, health checks, Bash/Python | Blue-green simulation, release promotion, automatic rollback, runbooks | Planned |
+| 11 | Kubernetes / K3s extension | K3s, kubectl, Kubernetes manifests | Pods, services, deployments, reconciliation, resource tradeoffs | Planned |
+| 12 | Final demonstration and interview prep | Documentation, runbooks, demo scripts | End-to-end storytelling, architecture explanation, interview readiness | Planned |
+
+## 4. Detailed Phase 1 plan — Linux and Git foundations
+
+**Goal:** Establish a clean, reproducible, well-documented engineering
+workspace before building application code.
+
+### Phase 1.1 — Repository foundation — Completed
+
+Branch: `feature/project-foundation` — commit `d4268ef`, merged in `1dea96b`.
+
+Deliverables:
+
+- `AGENTS.md` — AI/human working rules
+- `README.md` — project overview and phase tracker
+- `docs/architecture.md` — target architecture
+- `docs/setup.md` — verified environment baseline
+- `docs/decisions/ADR-0001-initial-architecture.md` — architecture decision
+- `.gitignore` — Node, container, Ansible, Terraform, scan-report ignores
+
+Exit criteria met:
+
+- initial commit `728de63` preserved
+- rootless Podman verified as `true`
+- no cloud, no Docker replacement, no installs
+
+### Phase 1.2 — Git workflow and environment verification — Completed
+
+Branch: `feature/git-workflow` — commit `d59c370`, merged in `9641d6c`.
+
+Deliverables:
+
+- `docs/git-workflow.md` — branch, commit, merge, and tag conventions
+- `scripts/verify-environment.sh` — read-only environment probe
+
+Exit criteria met:
+
+- `main` contains verified Phase 1 work
+- feature branches preserved for portfolio evidence
+- verification script runs without writing files or starting services
+
+### Phase 1.3 — Learning documentation — This milestone
+
+Branch: `feature/phase-01-learning-docs`.
+
+Deliverables:
+
+- `docs/learning/learning-roadmap.md` — this file
+- `docs/learning/phase-01-linux-git.md` — 10-topic teaching reference
+- `README.md` status updates
+
+Exit criteria:
+
+- all 10 Phase 1 topics documented with examples and troubleshooting
+- all 12 phases listed in the roadmap
+- README Phase 1 marked Completed
+- no commits created without approval
+
+## 5. Detailed Phase 2 plan — Node.js application development
+
+**Goal:** Build a small, real API that is worth deploying later.
+
+Branch: `feature/task-api`.
+
+### Phase 2.1 — API foundation — Completed on branch
+
+Commit: `3348d9e`.
+
+Deliverables:
+
+- Express scaffold
+- environment-based config
+- structured Pino logging with request IDs
+- Prometheus metrics
+- `/health`, `/version`, `/metrics`
+- JSON 404/error handling
+- `node:test` test suite
+- `app/README.md`
+
+Verification completed:
+
+- `npm test` — 4/4 passing
+- live curl checks for all endpoints
+- `node_modules/` and `.env` confirmed ignored
+
+### Phase 2.2 — Task CRUD — Planned
+
+Deliverables:
+
+- in-memory task repository with a stable interface
+- validation middleware
+- `POST /tasks`, `GET /tasks`, `GET /tasks/:id`, `PATCH /tasks/:id`, `DELETE /tasks/:id`
+- tests for success and failure cases
+- task-created metric increment
+
+Why in-memory first: Phase 3 will replace the repository implementation with
+PostgreSQL without changing controllers or routes. This teaches the repository
+pattern and avoids rework.
+
+### Phase 2.3 — Documentation and merge — Planned
+
+Deliverables:
+
+- update `app/README.md` with CRUD endpoints
+- update phase tracker
+- review diff
+- merge into `main` with `--no-ff`
+
+Exit criteria for Phase 2:
+
+- all tests pass
+- CRUD verified with curl
+- no secrets or generated dependencies committed
+- branch merged to `main`
+
+## 6. Condensed plans for Phases 3–12
+
+### Phase 3 — PostgreSQL integration
+
+Start a local PostgreSQL container with rootless Podman. Add schema/migrations,
+connection config, and DB health checks. Replace the in-memory repository.
+
+Exit criteria: tasks persist across restarts; tests pass.
+
+### Phase 4 — Podman containerization
+
+Create a non-root Containerfile for the API, a compose file for API + Postgres,
+internal networks, named volumes, healthchecks, and Nginx reverse proxy.
+
+Exit criteria: `podman-compose up` produces a healthy stack; endpoints work
+through Nginx; resource usage measured.
+
+### Phase 5 — Gitea SCM
+
+Deploy Gitea locally, create the ForgeOps repository, configure access, and
+document HTTP/SSH usage. Add a remote named `origin`.
+
+Exit criteria: code can be pushed/pulled locally; no cloud used.
+
+### Phase 6 — Jenkins CI/CD
+
+Deploy Jenkins with one executor. Create a declarative Jenkinsfile: checkout,
+test, Gitleaks scan, build image, Trivy scan, tag, deploy, health verify.
+
+Exit criteria: a commit triggers a full pipeline with visible logs and gates.
+
+### Phase 7 — Ansible automation
+
+Install Ansible only after approval. Write playbooks/roles for repeatable host
+and deployment configuration.
+
+Exit criteria: playbook is idempotent; second run reports no changes.
+
+### Phase 8 — DevSecOps integration
+
+Add scan policies, severity thresholds, and reports. Ensure failures block the
+pipeline.
+
+Exit criteria: a deliberately vulnerable input is detected and blocked.
+
+### Phase 9 — Monitoring
+
+Add Prometheus, Node Exporter, and Grafana. Use app `/metrics`. Build a basic
+dashboard and one alert rule.
+
+Exit criteria: dashboards show app and host metrics; alert can be tested.
+
+### Phase 10 — Advanced deployment and rollback
+
+Implement versioned releases, blue-green simulation with Nginx, health-gated
+promotion, and automatic rollback.
+
+Exit criteria: a bad release rolls back automatically; runbook documents it.
+
+### Phase 11 — K3s extension
+
+Introduce K3s only if resource measurements allow. Create manifests for the app
+and database. Compare orchestration with compose.
+
+Exit criteria: app runs in K3s; resource overhead documented.
+
+### Phase 12 — Final demonstration
+
+Produce the final architecture doc, incident runbooks, demo script, and
+interview question bank.
+
+Exit criteria: you can explain the entire platform end to end without notes.
+
+## 7. How to update this roadmap
+
+1. Verify the milestone with commands and tests.
+2. Update the phase status only after verification.
+3. Update `README.md` phase table to match.
+4. Commit documentation separately from code where practical.
+5. Never mark a phase Completed because "most files exist".
+
+## 8. Related documents
+
+- Working rules: [AGENTS.md](../../AGENTS.md)
+- Architecture: [architecture.md](../architecture.md)
+- Setup baseline: [setup.md](../setup.md)
+- Git rules: [git-workflow.md](../git-workflow.md)
+- ADR: [ADR-0001-initial-architecture.md](../decisions/ADR-0001-initial-architecture.md)
+- Phase 1 notes: [phase-01-linux-git.md](phase-01-linux-git.md)
