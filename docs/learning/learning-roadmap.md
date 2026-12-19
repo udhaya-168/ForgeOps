@@ -270,7 +270,8 @@ Delivered `security/gitleaks.toml`, `scripts/security-scan.sh`, and two new
 pipeline stages (`Secret scan`, `Image scan`) before Deploy. Details:
 [docs/security.md](../security.md).
 
-Verification: a planted canary `TEST_SECRET_123456` made Gitleaks exit 1;
+Verification: a planted canary (`TEST_SECRET_` plus six digits) made Gitleaks
+exit 1;
 the clean repo passed. The original image failed Trivy on CRITICAL
 CVE-2026-137199 from bundled npm; pinning `npm@12.2.3` in `app/Containerfile`
 cleared it, and the rebuilt image passed with zero CRITICAL findings. Reports
