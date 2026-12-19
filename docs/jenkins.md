@@ -63,7 +63,12 @@ curl -fsS http://127.0.0.1:8082/job/forgeops-pipeline/1/consoleText | tail -n 30
   `generic-webhook-trigger`
 - Gitea webhook created with gogs payload to
   `http://127.0.0.1:8082/generic-webhook-trigger/invoke?token=forgeops`
-- Pipeline result: see the build console after the push-triggered run
+- Pipeline build 3 result: **SUCCESS** — 15 tests passed (3 skipped in memory
+  mode), image tagged `forgeops-task-api:ci-3`, stack deployed, `/health` and
+  `/tasks` verified through Nginx
+- Earlier failures taught two lessons: Podman 3.4 needs an explicit `--remote`
+  flag (now handled by a PATH wrapper), and declarative trigger/option names
+  are case-sensitive (`GenericTrigger`)
 
 ## Troubleshooting
 

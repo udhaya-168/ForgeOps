@@ -39,7 +39,7 @@ verified and merged to `main`.
 | 3 | PostgreSQL integration | PostgreSQL 16, `pg` pool, migrations, readiness probes | Data modeling, persistence, connection pooling, idempotent migrations, liveness vs readiness | In progress — complete on `feature/postgres-integration`; merge pending |
 | 4 | Podman containerization | Podman 3.4.4, podman-compose 1.6.0, OCI images, Nginx | Containerfiles, non-root images, volumes, healthchecks, reverse proxy | Completed — full stack verified on `feature/podman-containerization` |
 | 5 | Gitea source code management | Gitea 1.22.6 rootless, SQLite, API tokens, webhooks | Self-hosted SCM, repository governance, triggers | Completed — local Gitea running with `gitea` remote |
-| 6 | Jenkins CI/CD automation | Jenkins, Declarative Jenkinsfile | Pipeline stages, test reports, security gates, artifacts, triggers | Planned |
+| 6 | Jenkins CI/CD automation | Jenkins 2.541.3, Podman socket, generic webhook | Declarative pipeline, automated tests, image build, deploy, triggers | Completed — build 3 SUCCESS, webhook configured |
 | 7 | Ansible configuration automation | Ansible, Bash, Python | Idempotent config management, inventory, playbooks, roles | Planned |
 | 8 | DevSecOps security integration | Trivy, Gitleaks | Secret scanning, dependency/image scanning, severity gates, reports | Planned |
 | 9 | Prometheus and Grafana monitoring | Prometheus, Grafana, Node Exporter | Metrics, scrape targets, PromQL basics, dashboards, alerting | Planned |
@@ -228,12 +228,24 @@ remote is named `gitea` to avoid overwriting `origin`.
 Exit criteria met: code can be pushed/pulled locally; no cloud used for the
 local source of truth.
 
-### Phase 6 — Jenkins CI/CD
+### Phase 6 — Jenkins CI/CD — Complete on branch
 
-Deploy Jenkins with one executor. Create a declarative Jenkinsfile: checkout,
-test, Gitleaks scan, build image, Trivy scan, tag, deploy, health verify.
+Delivered a Jenkins 2.541.3 controller with one executor, a Gitea credential,
+and the `forgeops-pipeline` job. The declarative `ci/Jenkinsfile` runs
+checkout → unit tests → image build → deploy → health verification. Security
+gates (Gitleaks/Trivy) are added in Phase 8. Details:
+[docs/jenkins.md](../jenkins.md).
 
-Exit criteria: a commit triggers a full pipeline with visible logs and gates.
+Verification: build 3 completed SUCCESS — 15 tests passed (3 skipped), image
+tagged `forgeops-task-api:ci-3`, all three runtime containers healthy, and
+`/health`/`/tasks` returned valid JSON through Nginx. A Gitea gogs-format
+webhook is configured for `push` events.
+
+Environment notes: Podman 3.4 requires the explicit `--remote` flag, handled by
+a PATH wrapper in the Jenkins image; Gitea only accepts gogs webhook payloads,
+so the pipeline uses `generic-webhook-trigger` with token `forgeops`.
+
+Exit criteria met: a commit triggers a full pipeline with visible logs.
 
 ### Phase 7 — Ansible automation
 

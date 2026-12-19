@@ -112,7 +112,7 @@ There is no cloud deployment in either stage. Docker never replaces Podman.
 | 3 | PostgreSQL integration | Complete on `feature/postgres-integration` (`3f84513`); merge pending |
 | 4 | Podman containerization | Completed — API, PostgreSQL, and Nginx run as rootless Podman containers |
 | 5 | Gitea source code management | Completed — local rootless Gitea with `gitea` remote |
-| 6 | Jenkins CI/CD automation | Planned |
+| 6 | Jenkins CI/CD automation | Completed — Gitea webhook triggers a verified 5-stage pipeline |
 | 7 | Ansible configuration automation | Planned |
 | 8 | DevSecOps security integration | Planned |
 | 9 | Prometheus and Grafana monitoring | Planned |
@@ -134,7 +134,9 @@ See [AGENTS.md](AGENTS.md) for the full working rules and
 
 ### Getting started
 
-Current milestone: Phase 6 — Jenkins CI/CD automation (planned).
+Current milestone: Phase 7 — Ansible configuration automation (planned).
+
+CI/CD is documented in [docs/jenkins.md](docs/jenkins.md).
 
 The local Podman stack is documented in [docs/containerization.md](docs/containerization.md).
 Local source control is documented in [docs/gitea.md](docs/gitea.md).
@@ -162,6 +164,6 @@ Architecture decisions are recorded in
 
 ### Project status
 
-Phase 1–5: Completed and verified. The platform runs as a rootless Podman
-stack with local Gitea source control. Remaining phases will be completed in
-order, with K3s added last.
+Phase 1–6: Completed and verified. The platform runs as a rootless Podman
+stack with local Gitea source control and a working Jenkins pipeline.
+Remaining phases will be completed in order, with K3s added last.
