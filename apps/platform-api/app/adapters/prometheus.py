@@ -58,3 +58,22 @@ class PrometheusAdapter(ServiceAdapter):
             },
             "instant PromQL queries",
         )
+
+    async def list_targets(self) -> list[dict]:
+        async with self._client() as client:
+            response = await client.get("/api/v1/targets")
+            response.raise_for_status()
+            data = response.json().get("data", {})
+            active = data.get("activeTargets", [])
+            out = []
+            for t in active:
+                labels = t.get("labels", {}) or {}
+                out.append({
+                    "job": labels.get("job"),
+                    "instance": labels.get("instance"),
+                    "health": t.get("health"),
+                    "lastError": t.get("lastError") or "",
+                    "lastScrape": t.get("lastScrape"),
+                    "scrapeUrl": t.get("scrapeUrl"),
+                })
+            return out

@@ -6,6 +6,7 @@ import { ModulePage } from './pages/ModulePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { LoginPage } from './pages/LoginPage';
 import { AlertsPage } from './pages/AlertsPage';
+import { MonitoringPage } from './pages/MonitoringPage';
 
 export function App() {
   return (
@@ -15,8 +16,9 @@ export function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/alerts" element={<AlertsPage />} />
+        <Route path="/monitoring" element={<MonitoringPage />} />
         {allNavItems
-          .filter((item) => item.path !== '/dashboard' && item.path !== '/alerts')
+          .filter((item) => item.path !== '/dashboard' && item.path !== '/alerts' && item.path !== '/monitoring')
           .map((item) => (
             <Route
               key={item.path}
