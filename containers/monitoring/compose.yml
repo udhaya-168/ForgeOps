@@ -75,8 +75,43 @@ services:
       - loki
     restart: unless-stopped
 
+  alertmanager:
+    image: docker.io/prom/alertmanager:v0.35.1
+    container_name: forgeops-alertmanager
+    network_mode: host
+    volumes:
+      - ../../monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - forgeops-alertmanager-data:/alertmanager
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --web.listen-address=127.0.0.1:9093
+    restart: unless-stopped
+
+  blackbox-exporter:
+    image: docker.io/prom/blackbox-exporter:v0.29.1
+    container_name: forgeops-blackbox-exporter
+    network_mode: host
+    volumes:
+      - ../../monitoring/blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+    command:
+      - --config.file=/etc/blackbox_exporter/config.yml
+      - --web.listen-address=127.0.0.1:9115
+    restart: unless-stopped
+
+  alert-sink:
+    # Reuses the existing Ansible control image (it already has Python 3).
+    image: localhost/forgeops-ansible:1.0
+    container_name: forgeops-alert-sink
+    network_mode: host
+    volumes:
+      - ../../monitoring/alertmanager:/sink
+    entrypoint: ["python3", "/sink/webhook-sink.py"]
+    restart: unless-stopped
+
 volumes:
   forgeops-prometheus-data:
   forgeops-grafana-data:
   forgeops-loki-data:
   forgeops-promtail-positions:
+  forgeops-alertmanager-data:

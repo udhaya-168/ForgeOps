@@ -5,7 +5,7 @@
 | Updated | 2026-12-19 |
 | Branch | `main` @ `6426d5d` |
 | In-progress work | None |
-| Next milestone | Alertmanager and reliability alerts |
+| Next milestone | Developer portal UI (spec recorded, awaiting approval) |
 
 ## Module status (20-module target)
 
@@ -29,13 +29,15 @@ Legend: Done / Partial / In progress / Not started
 | 14 | Reverse proxy management | Partial | Nginx loopback; no TLS |
 | 15 | Monitoring | Partial | Prometheus + node exporter; missing cAdvisor/Postgres exporter |
 | 16 | Observability | Done | Grafana dashboards; Loki + Promtail centralized logs |
-| 17 | Alert management | Not started | No Alertmanager |
+| 17 | Alert management | Done | Alertmanager + Blackbox probes; firing and resolved notifications verified |
 | 18 | Backup and recovery | Partial | Tested backup/restore scripts; no Restic/schedule |
 | 19 | Platform management | Not started | No developer portal |
 | 20 | Audit and reporting | Partial | Jenkins history, release log |
 
 ## Recently completed and verified
 
+- Alerting: Alertmanager + Blackbox probes, 6 alert rules, webhook sink;
+  firing and resolved notifications verified end to end.
 - Centralized logging: Loki + Promtail via journald, Grafana datasource and
   logs dashboard, 7-day retention (~115 MB memory).
 - Blue-green deploy/rollback with a separate candidate port and release log.

@@ -5,6 +5,11 @@ global:
 rule_files:
   - /etc/prometheus/alerts/*.yml
 
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["127.0.0.1:9093"]
+
 scrape_configs:
   - job_name: forgeops-api
     metrics_path: /metrics
@@ -20,3 +25,33 @@ scrape_configs:
         labels:
           environment: local
           service: forgeops-host
+
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["127.0.0.1:9093"]
+
+  - job_name: loki
+    static_configs:
+      - targets: ["127.0.0.1:3100"]
+
+  # HTTP availability probes. Prometheus asks blackbox to test each target.
+  - job_name: blackbox
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - http://127.0.0.1:8080/health       # API via Nginx
+          - http://127.0.0.1:3001/api/healthz  # Gitea
+          - http://127.0.0.1:8082/login        # Jenkins
+          - http://127.0.0.1:3002/api/health   # Grafana
+          - http://127.0.0.1:3100/ready        # Loki
+          - http://127.0.0.1:9090/-/healthy    # Prometheus
+          - http://127.0.0.1:9093/-/healthy    # Alertmanager
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
