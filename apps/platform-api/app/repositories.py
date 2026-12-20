@@ -199,6 +199,12 @@ class AuditRepository:
             (limit,),
         ).fetchall()
 
+    def list_for_target(self, target: str, *, limit: int = 20) -> list[Any]:
+        return self._connection.execute(
+            "SELECT * FROM audit_events WHERE target = ? ORDER BY id DESC LIMIT ?",
+            (target, limit),
+        ).fetchall()
+
 
 class AiRepository:
     """Single-row AI provider configuration plus request/usage history."""
@@ -315,3 +321,101 @@ class AiRepository:
             """,
             (limit,),
         ).fetchall()
+
+
+class ProjectRepository:
+    """Software project registry persisted in the platform database."""
+
+    FIELDS = (
+        "name",
+        "description",
+        "repository_url",
+        "default_branch",
+        "environment",
+        "owner",
+        "build_config",
+        "deploy_config",
+        "is_archived",
+    )
+
+    def __init__(self, connection: Connection) -> None:
+        self._connection = connection
+
+    def create(
+        self,
+        *,
+        name: str,
+        slug: str,
+        description: str,
+        repository_url: str,
+        default_branch: str,
+        environment: str,
+        owner: str,
+        build_config: str,
+        deploy_config: str,
+    ) -> int:
+        now = utc_now()
+        row = self._connection.execute(
+            """
+            INSERT INTO projects (
+                name, slug, description, repository_url, default_branch,
+                environment, owner, build_config, deploy_config,
+                is_archived, created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+            RETURNING id
+            """,
+            (
+                name,
+                slug,
+                description,
+                repository_url,
+                default_branch,
+                environment,
+                owner,
+                build_config,
+                deploy_config,
+                now,
+                now,
+            ),
+        ).fetchone()
+        self._connection.commit()
+        return int(row["id"])
+
+    def find_by_id(self, project_id: int) -> Any:
+        return self._connection.execute(
+            "SELECT * FROM projects WHERE id = ?", (project_id,)
+        ).fetchone()
+
+    def find_by_slug(self, slug: str) -> Any:
+        return self._connection.execute(
+            "SELECT * FROM projects WHERE slug = ?", (slug,)
+        ).fetchone()
+
+    def list_all(self, *, include_archived: bool = False) -> list[Any]:
+        if include_archived:
+            return self._connection.execute(
+                "SELECT * FROM projects ORDER BY lower(name)"
+            ).fetchall()
+        return self._connection.execute(
+            "SELECT * FROM projects WHERE is_archived = 0 ORDER BY lower(name)"
+        ).fetchall()
+
+    def update(self, project_id: int, **fields: Any) -> bool:
+        assignments: list[str] = []
+        params: list[Any] = []
+        for key, value in fields.items():
+            if key not in self.FIELDS or value is None:
+                continue
+            assignments.append(f"{key} = ?")
+            params.append((1 if value else 0) if key == "is_archived" else value)
+        if not assignments:
+            return False
+        assignments.append("updated_at = ?")
+        params.extend([utc_now(), project_id])
+        self._connection.execute(
+            f"UPDATE projects SET {', '.join(assignments)} WHERE id = ?",
+            params,
+        )
+        self._connection.commit()
+        return True

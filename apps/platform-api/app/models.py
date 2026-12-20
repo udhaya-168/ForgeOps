@@ -236,3 +236,108 @@ class AiTestResponse(BaseModel):
     reply: str
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
+
+
+PROJECT_SLUG_PATTERN = r"^[a-z0-9][a-z0-9-]*$"
+
+
+def _strip_text(value: object) -> object:
+    return value.strip() if isinstance(value, str) else value
+
+
+class ProjectCreateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=64)
+    slug: str | None = Field(
+        default=None, min_length=1, max_length=64, pattern=PROJECT_SLUG_PATTERN
+    )
+    description: str = Field(default="", max_length=500)
+    repository_url: str = Field(default="", max_length=512)
+    default_branch: str = Field(default="main", max_length=128)
+    environment: str = Field(default="local", max_length=64)
+    owner: str = Field(default="", max_length=64)
+    build_config: str = Field(default="", max_length=2000)
+    deploy_config: str = Field(default="", max_length=2000)
+
+    @field_validator(
+        "name",
+        "slug",
+        "description",
+        "repository_url",
+        "default_branch",
+        "environment",
+        "owner",
+        "build_config",
+        "deploy_config",
+        mode="before",
+    )
+    @classmethod
+    def strip_fields(cls, value: object) -> object:
+        return _strip_text(value)
+
+    @field_validator("slug")
+    @classmethod
+    def lowercase_slug(cls, value: str | None) -> str | None:
+        return value.lower() if value else value
+
+
+class ProjectUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=64)
+    description: str | None = Field(default=None, max_length=500)
+    repository_url: str | None = Field(default=None, max_length=512)
+    default_branch: str | None = Field(default=None, max_length=128)
+    environment: str | None = Field(default=None, max_length=64)
+    owner: str | None = Field(default=None, max_length=64)
+    build_config: str | None = Field(default=None, max_length=2000)
+    deploy_config: str | None = Field(default=None, max_length=2000)
+    is_archived: bool | None = None
+
+    @field_validator(
+        "name",
+        "description",
+        "repository_url",
+        "default_branch",
+        "environment",
+        "owner",
+        "build_config",
+        "deploy_config",
+        mode="before",
+    )
+    @classmethod
+    def strip_fields(cls, value: object) -> object:
+        return _strip_text(value)
+
+    @model_validator(mode="after")
+    def require_at_least_one_change(self) -> "ProjectUpdateRequest":
+        if all(
+            value is None
+            for value in (
+                self.name,
+                self.description,
+                self.repository_url,
+                self.default_branch,
+                self.environment,
+                self.owner,
+                self.build_config,
+                self.deploy_config,
+                self.is_archived,
+            )
+        ):
+            raise ValueError("At least one field is required")
+        return self
+
+
+class ProjectOut(BaseModel):
+    id: int
+    name: str
+    slug: str
+    description: str
+    repository_url: str
+    default_branch: str
+    environment: str
+    owner: str
+    build_config: str
+    deploy_config: str
+    is_archived: bool
+    health: str
+    created_at: str
+    updated_at: str

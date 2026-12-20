@@ -31,7 +31,7 @@ honestly with the highest status actually earned.
 | Workstream | Requirements | Completed | In progress | Not started |
 |---|---|---|---|---|
 | WS01 Core platform | 8 | 3 | 4 | 1 |
-| WS02 Application modules | 20 | 2 | 16 | 2 |
+| WS02 Application modules | 20 | 3 | 16 | 1 |
 | WS03 Source management | 9 | 2 | 0 | 7 |
 | WS04 CI/CD and builds | 14 | 3 | 2 | 9 |
 | WS05 Podman and registry | 14 | 2 | 3 | 9 |
@@ -46,7 +46,7 @@ honestly with the highest status actually earned.
 | WS14 Documentation and learning references | 11 | 1 | 6 | 4 |
 | WS15 Testing and integration validation | 23 | 10 | 10 | 3 |
 | WS16 Kubernetes readiness and migration | 16 | 0 | 2 | 14 |
-| **Total** | **236** | **78** | **72** | **86** |
+| **Total** | **236** | **79** | **72** | **85** |
 
 "In progress" includes rows at IMPLEMENTED, IN PROGRESS, TESTING, VERIFIED or
 DOCUMENTED but not yet COMPLETED. Counts are the baseline at M00 and are
@@ -74,7 +74,7 @@ recomputed whenever rows change.
 | ID | Spec ref | Requirement | Status | Implementation location | Test evidence | Security verification | Documentation | Acceptance | Notes / remaining scope |
 |---|---|---|---|---|---|---|---|---|---|
 | MOD-01 | §8 MOD-01 | Dashboard with real platform data | IN PROGRESS | `apps/web/src/pages/DashboardPage.tsx`, `routers/summary.py` | `portal-smoke.test.tsx` | Auth required | `docs/ui-plan.md` | PENDING | Add pending approvals, security findings, release status, resource utilization, recent activity, filtering |
-| MOD-02 | §8 MOD-02 | Projects management | NOT STARTED | Placeholder via `ModulePage.tsx` | Smoke test renders placeholder | n/a | `docs/ui-plan.md` | PENDING | Full CRUD, registration, environments, build/deployment config, health, history, future-project registration |
+| MOD-02 | §8 MOD-02 | Projects management | COMPLETED | `ProjectsPage.tsx`, `routers/projects.py`, `services/projects.py` | `test_projects.py` (7), `projects.test.tsx` (5) | Developer+ writes, viewer reads, audited | `docs/platform-api.md`, `docs/ui-plan.md` | PASS | CRUD, archive/restore, history, unique slug, future-project identity ready |
 | MOD-03 | §8 MOD-03 | Source Control module | IN PROGRESS | `SourceControlPage.tsx`, `routers/source_control.py`, `adapters/gitea.py` | `source-control.test.tsx` | Auth required | `docs/gitea.md` | PENDING | Branches, commits, PRs, webhooks, registration, status detail |
 | MOD-04 | §8 MOD-04 | CI/CD Pipelines module | IN PROGRESS | `PipelinesPage.tsx`, `routers/pipelines.py`, `adapters/jenkins.py` | `pipelines.test.tsx` | Jenkins token server-side only | `docs/jenkins.md` | PENDING | Create/trigger pipelines, stages, logs, test results, history, retry |
 | MOD-05 | §8 MOD-05 | Build Management module | IN PROGRESS | `BuildsPage.tsx` (same jobs endpoint) | Smoke test | n/a | `docs/jenkins.md` | PENDING | Build history, metadata, artifacts, duration, logs, traceability, reproducibility |
@@ -409,3 +409,4 @@ recomputed whenever rows change.
 | 2026-12-20 | Baseline created from the compliance report at `cbf6011` | M00 planning |
 | 2026-12-20 | M01 slice: AI provider config, encrypted keys, masked API, portal card | M01 |
 | 2026-12-20 | M01 complete: Anthropic/Gemini adapters, history endpoint + UI, isolation guard | M01 |
+| 2026-12-20 | M02 complete: Projects registry (CRUD, archive/restore, history) | M02 |

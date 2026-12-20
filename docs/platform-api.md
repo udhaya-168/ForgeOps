@@ -124,6 +124,22 @@ A broken upstream can never raise through the API and break the dashboard.
 - All three endpoints are read-only and require the `viewer` role. No scan
   execution, backup restore, or settings mutation is exposed.
 
+### Project registry (M02)
+
+- `GET /api/v1/projects` (viewer+) lists registered projects;
+  `include_archived=true` includes archived ones.
+- `POST /api/v1/projects` (developer+) registers a project. The slug is
+  generated from the name when omitted and must be unique (409 otherwise).
+- `GET /api/v1/projects/{id}` (viewer+) returns one project.
+- `PATCH /api/v1/projects/{id}` (developer+) updates configuration fields or
+  archives/restores the project.
+- `GET /api/v1/projects/{id}/history` (viewer+) returns the audit events for
+  that project.
+- `health` reports configuration state only (`configured`, `unconfigured`,
+  `archived`); it never implies unmeasured runtime health.
+- Mutations are audited as `project.create`, `project.update`,
+  `project.archive` and `project.restore`.
+
 ### AI provider settings (M01)
 
 - External model APIs only: no local model server, Ollama or GPU inference is
@@ -247,6 +263,11 @@ not invalidate an already-issued token.
 | GET | `/api/v1/security/status` | viewer+ | Gitleaks config counts and report metadata |
 | GET | `/api/v1/backup/runs` | viewer+ | Local backup inventory (`limit`) |
 | GET | `/api/v1/settings` | viewer+ | Non-secret runtime configuration |
+| GET | `/api/v1/projects` | viewer+ | Registered projects (`include_archived`) |
+| POST | `/api/v1/projects` | developer+ | Register a project |
+| GET | `/api/v1/projects/{id}` | viewer+ | One project |
+| PATCH | `/api/v1/projects/{id}` | developer+ | Update or archive/restore a project |
+| GET | `/api/v1/projects/{id}/history` | viewer+ | Project audit history |
 | GET | `/api/v1/settings/ai` | admin | AI provider configuration (key masked) |
 | GET | `/api/v1/settings/ai/history` | admin | Recent AI request/usage records |
 | PUT | `/api/v1/settings/ai` | admin | Save AI provider configuration |
