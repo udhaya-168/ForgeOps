@@ -8,6 +8,7 @@ argv lists with ``shell=False`` and sanitized errors.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -32,7 +33,12 @@ def tool_available(path: str) -> bool:
     return bool(path) and shutil.which(path) is not None
 
 
-def run_tool(argv: list[str], *, timeout: float = 60.0) -> ToolResult:
+def run_tool(
+    argv: list[str],
+    *,
+    timeout: float = 60.0,
+    env: dict[str, str] | None = None,
+) -> ToolResult:
     """Run an allow-listed tool without a shell."""
 
     try:
@@ -42,6 +48,7 @@ def run_tool(argv: list[str], *, timeout: float = 60.0) -> ToolResult:
             capture_output=True,
             text=True,
             timeout=timeout,
+            env={**os.environ, **env} if env else None,
         )
     except FileNotFoundError:
         raise ToolUnavailable(f"{Path(argv[0]).name} is not installed") from None

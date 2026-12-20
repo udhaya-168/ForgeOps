@@ -33,6 +33,7 @@ from .routers import (
     release_actions,
     release_passports,
     releases,
+    restic_backup,
     security,
     security_supply_chain,
     self_service,
@@ -144,6 +145,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(releases.router)
     app.include_router(release_actions.router)
     app.include_router(release_passports.router)
+    app.include_router(restic_backup.router)
     app.include_router(security.router)
     app.include_router(security_supply_chain.router)
     app.include_router(backup.router)

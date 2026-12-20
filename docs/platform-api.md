@@ -124,6 +124,24 @@ A broken upstream can never raise through the API and break the dashboard.
 - All three endpoints are read-only and require the `viewer` role. No scan
   execution, backup restore, or settings mutation is exposed.
 
+### Restic backup and recovery (M07)
+
+- `GET /api/v1/backup/restic/status` (viewer+) reports whether restic, the
+  repository and the password file are configured, plus recent snapshots. A
+  missing tool is reported as an error string, never simulated.
+- `GET /api/v1/backup/restic/snapshots` (viewer+) lists snapshots.
+- `POST /api/v1/backup/restic/backup` and `/check` (developer+) run
+  `restic backup` / `restic check` and record the outcome.
+- `POST /api/v1/backup/restic/restore-plan` (developer+) runs a dry-run
+  restore; `POST /api/v1/backup/restic/restore` (admin) requires
+  `confirm: true` and a target inside `FORGEOPS_RESTIC_RESTORE_ROOT`.
+- `GET /api/v1/backup/restic/runs` (viewer+) shows the operation history.
+- The repository password is passed by file path only; commands use argv
+  lists with `shell=False`; every attempt is recorded and sensitive actions
+  are audited (`backup.restic.*`).
+- Live backup/restore requires the restic binary, a repository and a password
+  file; absent tools return explicit `503`/`409` errors.
+
 ### Supply-chain security and findings (M06)
 
 - `GET /api/v1/security/tools` (viewer+) reports whether Syft, Cosign and a
@@ -337,6 +355,13 @@ not invalidate an already-issued token.
 | GET | `/api/v1/security/status` | viewer+ | Gitleaks config counts and report metadata |
 | GET | `/api/v1/backup/runs` | viewer+ | Local backup inventory (`limit`) |
 | GET | `/api/v1/settings` | viewer+ | Non-secret runtime configuration |
+| GET | `/api/v1/backup/restic/status` | viewer+ | Restic configuration and snapshots |
+| GET | `/api/v1/backup/restic/snapshots` | viewer+ | Restic snapshots |
+| POST | `/api/v1/backup/restic/backup` | developer+ | Run a Restic backup |
+| POST | `/api/v1/backup/restic/check` | developer+ | Check repository integrity |
+| POST | `/api/v1/backup/restic/restore-plan` | developer+ | Dry-run restore |
+| POST | `/api/v1/backup/restic/restore` | admin | Confirmed restore into the restore root |
+| GET | `/api/v1/backup/restic/runs` | viewer+ | Restic operation history |
 | GET | `/api/v1/security/tools` | viewer+ | Supply-chain tool availability |
 | POST | `/api/v1/security/sbom` | developer+ | Generate and store an SBOM |
 | POST | `/api/v1/security/verify-signature` | developer+ | Verify an image signature |

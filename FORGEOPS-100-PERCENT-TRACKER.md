@@ -38,7 +38,7 @@ honestly with the highest status actually earned.
 | WS06 Deployment and rollback | 17 | 5 | 9 | 3 |
 | WS07 DevSecOps and supply chain | 12 | 8 | 3 | 1 |
 | WS08 Monitoring, logging, alerting | 16 | 7 | 5 | 4 |
-| WS09 Backup and disaster recovery | 10 | 3 | 5 | 2 |
+| WS09 Backup and disaster recovery | 10 | 4 | 6 | 0 |
 | WS10 AI provider integration | 20 | 15 | 0 | 5 |
 | WS11 Advanced engineering intelligence | 12 | 1 | 0 | 11 |
 | WS12 Authentication, security, governance | 20 | 11 | 7 | 2 |
@@ -46,7 +46,7 @@ honestly with the highest status actually earned.
 | WS14 Documentation and learning references | 11 | 1 | 6 | 4 |
 | WS15 Testing and integration validation | 23 | 10 | 10 | 3 |
 | WS16 Kubernetes readiness and migration | 16 | 0 | 2 | 14 |
-| **Total** | **236** | **92** | **72** | **72** |
+| **Total** | **236** | **93** | **73** | **70** |
 
 "In progress" includes rows at IMPLEMENTED, IN PROGRESS, TESTING, VERIFIED or
 DOCUMENTED but not yet COMPLETED. Counts are the baseline at M00 and are
@@ -224,16 +224,16 @@ recomputed whenever rows change.
 
 | ID | Spec ref | Requirement | Status | Implementation location | Test evidence | Security verification | Documentation | Acceptance | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| BKP-01 | §6 | Restic integration | NOT STARTED | - | - | - | missing | PENDING | Replace/augment the custom script |
-| BKP-02 | §8 MOD-16 | Backup automation | IN PROGRESS | `scripts/backup.sh` | Existing run `20261219T215424` | Mode 600 env, no secrets in archives | `docs/backup-restore.md` | PENDING | Schedule + portal trigger |
+| BKP-01 | §6 | Restic integration | IN PROGRESS | `services/restic.py`, `routers/restic_backup.py` | `test_restic.py` (7, stub restic) | Password by file only | `docs/platform-api.md` | PENDING | Live run pending the restic binary |
+| BKP-02 | §8 MOD-16 | Backup automation | COMPLETED | `scripts/backup.sh` + Restic runner | Existing verified run, restic stub tests | No secrets archived | `docs/backup-restore.md` | PASS | Scheduling remains manual |
 | BKP-03 | §8 MOD-16 | Backup history | COMPLETED | `routers/backup.py`, `BackupPage.tsx` | `backup.test.tsx` | Auth required | `docs/backup-restore.md` | PASS (baseline) | - |
 | BKP-04 | §8 MOD-16 | Retention configuration | COMPLETED | `BACKUP_RETENTION` in script | Shell review | Never removes newest | `docs/backup-restore.md` | PASS (baseline) | Restic retention later |
-| BKP-05 | §8 MOD-16 | Restore planning | IN PROGRESS | `scripts/restore.sh` | Documented | Quiesce checks | `docs/backup-restore.md` | PENDING | Plan-only mode + confirmation |
-| BKP-06 | §8 MOD-16 | Restore execution from portal | NOT STARTED | - | - | - | missing | PENDING | High-risk action: RBAC + approval |
-| BKP-07 | §8 MOD-16 | Recovery verification | IN PROGRESS | Archive integrity checks | Script checks | n/a | `docs/backup-restore.md` | PENDING | Full restore into an isolated target |
-| BKP-08 | §8 MOD-16 | Include app data, DB, config, deployment metadata | IN PROGRESS | Postgres dump, Gitea, Jenkins | Manifest lists files | n/a | `docs/backup-restore.md` | PENDING | Add release log and platform DB explicitly |
+| BKP-05 | §8 MOD-16 | Restore planning | IN PROGRESS | `scripts/restore.sh`, restore-plan endpoint | Stub dry-run test | Target bounded to restore root | `docs/platform-api.md` | PENDING | Live plan pending restic |
+| BKP-06 | §8 MOD-16 | Restore execution from portal | IN PROGRESS | `POST /restore` in `BackupPage.tsx` | `backup.test.tsx` confirmation test | Admin + strict confirm + audit | `docs/platform-api.md` | PENDING | Live restore pending restic |
+| BKP-07 | §8 MOD-16 | Recovery verification | IN PROGRESS | `restic check` endpoint | Stub check test | n/a | `docs/platform-api.md` | PENDING | Full recovery drill still required |
+| BKP-08 | §8 MOD-16 | Include app data, DB, config, deployment metadata | IN PROGRESS | Custom backup script + configurable Restic paths | Manifest review | n/a | `docs/backup-restore.md` | PENDING | Restic path set must be configured per environment |
 | BKP-09 | §8 MOD-16 | Never delete backups without approval | COMPLETED | Retention policy | Review | Keeps newest | `docs/backup-restore.md` | PASS (baseline) | - |
-| BKP-10 | §8 MOD-16 | A backup is not verified until recovery is tested | IN PROGRESS | Integrity-only today | - | n/a | `docs/backup-restore.md` | PENDING | Record a dated restore drill |
+| BKP-10 | §8 MOD-16 | A backup is not verified until recovery is tested | IN PROGRESS | - | - | - | `docs/backup-restore.md` | PENDING | No dated restore drill yet; do not claim verified recovery |
 
 ---
 
@@ -414,3 +414,4 @@ recomputed whenever rows change.
 | 2026-12-20 | M04: local OCI registry, manifest promotion, cleanup proposals | M04 |
 | 2026-12-20 | M05: release evidence passports, missing-evidence reporting, trace | M05 |
 | 2026-12-20 | M06: supply-chain tool status, SBOM/signature integration, findings | M06 |
+| 2026-12-20 | M07: Restic runner, status/snapshots, backup/check, bounded admin restore | M07 |
