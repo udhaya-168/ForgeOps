@@ -134,7 +134,7 @@ See [AGENTS.md](AGENTS.md) for the full working rules and
 
 ### Getting started
 
-Current milestone: Phase 01.2 — Backend and database foundation.
+Current milestone: Phase 01.3 — Portal and Podman runtime.
 
 ### Local access
 
@@ -142,7 +142,9 @@ All services run locally in rootless Podman on this host:
 
 | Service | URL | Login |
 |---|---|---|
-| Task API (via Nginx) | http://127.0.0.1:8080 | none |
+| Developer portal (via Nginx) | http://127.0.0.1:8080 | local ForgeOps account |
+| Task API (health/ready/tasks via Nginx) | http://127.0.0.1:8080/health | none |
+| Platform API (direct) | http://127.0.0.1:8090/docs | local ForgeOps account |
 | Gitea | http://127.0.0.1:3001 | `GITEA_ADMIN_USER` / `GITEA_ADMIN_PASSWORD` |
 | Grafana | http://127.0.0.1:3002 | `admin` / `GRAFANA_ADMIN_PASSWORD` |
 | Jenkins | http://127.0.0.1:8082 | `JENKINS_ADMIN_USER` / `JENKINS_ADMIN_PASSWORD` |
@@ -162,6 +164,8 @@ Centralized logging is documented in [docs/logging.md](docs/logging.md).
 Alerting is documented in [docs/alerting.md](docs/alerting.md).
 The developer portal is documented in [docs/ui-plan.md](docs/ui-plan.md).
 The platform API is documented in [docs/platform-api.md](docs/platform-api.md).
+The portal/API container runtime uses `containers/.env` (mode `600`, gitignored);
+start from `containers/.env.example` and never commit real values.
 
 The local Podman stack is documented in [docs/containerization.md](docs/containerization.md).
 Local source control is documented in [docs/gitea.md](docs/gitea.md).

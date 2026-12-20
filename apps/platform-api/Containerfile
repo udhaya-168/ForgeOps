@@ -1,0 +1,30 @@
+FROM docker.io/library/python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /app
+
+# Fixed UID 1000 matches the rootless Podman socket owner when compose runs
+# the container with userns_mode: keep-id.
+RUN groupadd --gid 1000 forgeops \
+    && useradd --uid 1000 --gid 1000 --create-home --shell /usr/sbin/nologin forgeops \
+    && mkdir -p /run/podman
+
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY app ./app
+COPY migrations ./migrations
+COPY container-entrypoint.sh ./container-entrypoint.sh
+RUN chmod 0755 /app/container-entrypoint.sh
+
+USER forgeops
+
+EXPOSE 8090
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/readyz', timeout=2)"
+
+ENTRYPOINT ["/app/container-entrypoint.sh"]

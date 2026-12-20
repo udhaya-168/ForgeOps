@@ -73,6 +73,20 @@ which `App` handles by redirecting to `/login`.
   on failure; `/healthz` remains a liveness-only probe. Neither endpoint exposes
   connection strings or credentials.
 
+## Phase 01.3 — Portal container runtime baseline
+
+- The portal is built in a multi-stage Node 22 image and served by Nginx from
+  the same loopback entry point. Runtime credentials are not present in the
+  static bundle.
+- `platform-api` runs as non-root UID 1000 and uses `userns_mode: keep-id` only
+  to access the rootless Podman socket mounted read/write; it is otherwise
+  bound to loopback and has no host mounts.
+- `containers/.env` is gitignored, mode `600`, and loaded by
+  `scripts/deploy-podman.sh`; `containers/.env.example` contains only empty
+  placeholders. Both `.dockerignore` files exclude local env files from images.
+- The PostgreSQL role password can be rotated in place with `ALTER ROLE`,
+  keeping the named volume and existing Task API data.
+
 ## Policies
 
 - **Secrets:** zero findings. Gitleaks uses its default rules plus a canary

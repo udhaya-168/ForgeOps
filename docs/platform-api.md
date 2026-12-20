@@ -63,6 +63,21 @@ A broken upstream can never raise through the API and break the dashboard.
 - `GET /readyz` checks database connectivity and returns `503` when the
   database is unavailable; `GET /healthz` remains a process liveness probe.
 
+### Container runtime (Phase 01.3)
+
+- `apps/platform-api/Containerfile` builds a non-root `python:3.12-slim` image
+  running as UID 1000 (`forgeops`) with pinned production dependencies.
+- `container-entrypoint.sh` waits for PostgreSQL, then starts `python -m app`;
+  pending migrations still run during application lifespan startup.
+- Compose service `platform-api` listens on `127.0.0.1:8090`, connects to the
+  existing PostgreSQL service, and mounts the rootless Podman socket at
+  `/run/podman/podman.sock`.
+- `userns_mode: keep-id` maps the image UID 1000 to the host user so the
+  non-root process can read the rootless Podman socket. No host UID other than
+  the local runtime user is involved.
+- Runtime secrets come from gitignored `containers/.env` (mode `600`); the
+  container image excludes `.env` files via `.dockerignore`.
+
 ## 3. Authentication and RBAC
 
 | Role | Rank | Can do |
@@ -115,6 +130,9 @@ Interactive docs: <http://127.0.0.1:8090/docs>.
 | `app/repositories.py` | User and audit repositories (SQL and transactions) |
 | `app/migrate.py` | Explicit migration CLI (`python -m app.migrate`) |
 | `migrations/` | Versioned dialect-specific SQL migrations |
+| `Containerfile` | Non-root runtime image (Python 3.12 + pinned dependencies) |
+| `container-entrypoint.sh` | Waits for PostgreSQL, then starts the API |
+| `.dockerignore` | Excludes env files, virtualenv, tests and local data from the image |
 | `app/deps.py` | Request settings, DB connection, bearer auth, role checks |
 | `app/models.py` | Pydantic request/response models |
 | `app/adapters/` | One adapter per upstream plus the base class |
@@ -174,6 +192,20 @@ Start and inspect the local API from the repository root:
 ./scripts/platform-api.sh logs
 ./scripts/platform-api.sh stop
 ```
+
+Container runtime (through the portal Nginx on `127.0.0.1:8080`):
+
+```bash
+cp containers/.env.example containers/.env  # fill secrets, then chmod 600
+./scripts/deploy-podman.sh
+curl -fsS http://127.0.0.1:8080/healthz
+curl -fsS http://127.0.0.1:8080/readyz
+```
+
+The platform API container requires `FORGEOPS_JWT_SECRET`,
+`FORGEOPS_ADMIN_PASSWORD`, and `POSTGRES_PASSWORD` in `containers/.env`. It
+connects to PostgreSQL over loopback using the same database credentials as the
+Task API; `containers/.env` is gitignored and must remain mode `600`.
 
 Run the optional PostgreSQL integration test against a disposable database
 whose name contains `test` (the test truncates its tables):

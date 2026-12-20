@@ -55,6 +55,18 @@ Roles are hierarchical: `viewer` < `developer` < `admin`.
   `schema_migrations`. Startup applies pending migrations automatically, or run
   `.venv/bin/python -m app.migrate` explicitly.
 
+Container runtime (through the portal Nginx on `127.0.0.1:8080`):
+
+```bash
+cp containers/.env.example containers/.env  # fill secrets, then chmod 600
+./scripts/deploy-podman.sh
+curl -fsS http://127.0.0.1:8080/healthz
+curl -fsS http://127.0.0.1:8080/readyz
+```
+
+The container image is built from `Containerfile`; see
+`docs/containerization.md` for the compose stack and credential rotation.
+
 ## Test
 
 ```bash
