@@ -97,6 +97,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.action_service = ActionService(settings)
     # Tests inject an httpx transport here; production uses the default.
     app.state.ai_transport = None
+    app.state.registry_transport = None
 
     app.add_middleware(
         CORSMiddleware,

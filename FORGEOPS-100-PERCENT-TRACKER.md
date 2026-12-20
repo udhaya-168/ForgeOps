@@ -34,7 +34,7 @@ honestly with the highest status actually earned.
 | WS02 Application modules | 20 | 3 | 16 | 1 |
 | WS03 Source management | 9 | 2 | 0 | 7 |
 | WS04 CI/CD and builds | 14 | 3 | 2 | 9 |
-| WS05 Podman and registry | 14 | 2 | 3 | 9 |
+| WS05 Podman and registry | 14 | 8 | 3 | 3 |
 | WS06 Deployment and rollback | 17 | 5 | 9 | 3 |
 | WS07 DevSecOps and supply chain | 12 | 4 | 1 | 7 |
 | WS08 Monitoring, logging, alerting | 16 | 7 | 5 | 4 |
@@ -46,7 +46,7 @@ honestly with the highest status actually earned.
 | WS14 Documentation and learning references | 11 | 1 | 6 | 4 |
 | WS15 Testing and integration validation | 23 | 10 | 10 | 3 |
 | WS16 Kubernetes readiness and migration | 16 | 0 | 2 | 14 |
-| **Total** | **236** | **80** | **71** | **85** |
+| **Total** | **236** | **86** | **71** | **79** |
 
 "In progress" includes rows at IMPLEMENTED, IN PROGRESS, TESTING, VERIFIED or
 DOCUMENTED but not yet COMPLETED. Counts are the baseline at M00 and are
@@ -137,16 +137,16 @@ recomputed whenever rows change.
 
 | ID | Spec ref | Requirement | Status | Implementation location | Test evidence | Security verification | Documentation | Acceptance | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| REG-01 | §8 MOD-07 | Local container registry service | NOT STARTED | - | - | - | missing | PENDING | Add a lightweight OCI registry in Podman |
-| REG-02 | §8 MOD-07 | Image push and pull | NOT STARTED | - | - | - | missing | PENDING | - |
-| REG-03 | §8 MOD-07 | Image management interface | IN PROGRESS | `RegistryPage.tsx` (list only) | `registry.test.tsx` | Read-only | `docs/containerization.md` | PENDING | - |
+| REG-01 | §8 MOD-07 | Local container registry service | COMPLETED | `containers/compose.yml` (registry service) | Live catalog query 2026-12-20 | Loopback only | `docs/platform-api.md` | PASS | distribution registry:2 with persistent volume |
+| REG-02 | §8 MOD-07 | Image push and pull | COMPLETED | Registry HTTP API + documented client workflow | Live podman push of forgeops/task-api:0.1.0 | Local only | `docs/platform-api.md` | PASS | podman tag/push verified |
+| REG-03 | §8 MOD-07 | Image management interface | COMPLETED | `RegistryPage.tsx` | `registry.test.tsx` (6) | Viewer read-only | `docs/ui-plan.md` | PASS | Repositories, tags, metadata, promotion and proposals |
 | REG-04 | §8 MOD-07 | Tag management | IN PROGRESS | Tags displayed per image | `registry.test.tsx` | Read-only | Same | PENDING | No tag create/delete |
-| REG-05 | §8 MOD-07 | Image history | NOT STARTED | - | - | - | missing | PENDING | - |
+| REG-05 | §8 MOD-07 | Image history | IN PROGRESS | Manifest metadata endpoint | `registry.test.tsx` | n/a | `docs/platform-api.md` | PENDING | Digest/media type/size/layers/created; no full history chain |
 | REG-06 | §8 MOD-07 | Image size metadata | COMPLETED | Registry table | `registry.test.tsx` | n/a | `docs/containerization.md` | PASS (baseline) | - |
-| REG-07 | §8 MOD-07 | Image vulnerability information | NOT STARTED | - | - | - | missing | PENDING | Tie to Trivy reports |
-| REG-08 | §8 MOD-07 | Image cleanup proposals | NOT STARTED | - | - | - | missing | PENDING | Never delete automatically |
-| REG-09 | §8 MOD-07 | Image promotion between environments | NOT STARTED | - | - | - | missing | PENDING | - |
-| REG-10 | §8 MOD-07 | No automatic image deletion without authorization | IN PROGRESS | No deletion exists | Code review | Safe by absence | `docs/containerization.md` | PENDING | Implement with retention checks before enabling |
+| REG-07 | §8 MOD-07 | Image vulnerability information | IN PROGRESS | - | - | - | `docs/security.md` | PENDING | Trivy evidence is registry-wide; per-image linkage pending |
+| REG-08 | §8 MOD-07 | Image cleanup proposals | COMPLETED | `GET /api/v1/registry/cleanup-proposals` | `test_cleanup_proposals_never_delete` | No deletion path | `docs/platform-api.md` | PASS | Heuristic, labelled, capped |
+| REG-09 | §8 MOD-07 | Image promotion between environments | COMPLETED | `RegistryAdapter.promote`, `POST /promotions` | `test_promotion_copies_the_manifest`, live promotion | Developer+, audited | `docs/platform-api.md` | PASS | Server-side manifest copy |
+| REG-10 | §8 MOD-07 | No automatic image deletion without authorization | COMPLETED | Deletion intentionally absent | `registry.test.tsx` asserts no delete control | Proposal-only | `docs/platform-api.md` | PASS | Explicit authorization would be required to add deletion |
 | REG-11 | §8 MOD-06 | Container start/stop/restart | NOT STARTED | - | - | - | missing | PENDING | Controlled operations only |
 | REG-12 | §8 MOD-06 | Container inspect and logs | NOT STARTED | - | - | - | missing | PENDING | Redact secrets |
 | REG-13 | §8 MOD-06 | Volume and network information | NOT STARTED | - | - | - | missing | PENDING | - |
@@ -411,3 +411,4 @@ recomputed whenever rows change.
 | 2026-12-20 | M01 complete: Anthropic/Gemini adapters, history endpoint + UI, isolation guard | M01 |
 | 2026-12-20 | M02 complete: Projects registry (CRUD, archive/restore, history) | M02 |
 | 2026-12-20 | M03: Self-Service Portal, deployment request workflow; 20th nav entry | M03 |
+| 2026-12-20 | M04: local OCI registry, manifest promotion, cleanup proposals | M04 |

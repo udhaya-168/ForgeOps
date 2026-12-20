@@ -111,6 +111,13 @@ const RESPONSES: Record<string, unknown> = {
       in_use: true,
     },
   ],
+  '/api/v1/registry/repositories': [],
+  '/api/v1/registry/cleanup-proposals': {
+    proposed: [],
+    scanned_repositories: 0,
+    images_available: false,
+    note: 'Proposals only. Nothing is deleted automatically.',
+  },
   '/api/v1/releases': {
     current: {
       available: true,
