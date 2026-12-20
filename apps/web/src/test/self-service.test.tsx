@@ -51,6 +51,13 @@ const SUMMARY = {
   documentation: [{ title: 'Platform overview', path: 'README.md' }],
 };
 
+const RESOURCES = {
+  level: 'ok',
+  reasons: [],
+  metrics: { cpu_count: 4, load_1: 0.4, memory_percent: 40, disk_percent: 50 },
+  can_schedule: true,
+};
+
 const PENDING_REQUEST = {
   id: 4,
   project_id: 1,
@@ -110,6 +117,9 @@ test('a developer submits a deployment request', async () => {
     .mockImplementation(async (input, init) => {
       const url = new URL(String(input), 'http://localhost');
       const method = init?.method ?? 'GET';
+      if (url.pathname === '/api/v1/intelligence/resources') {
+        return jsonResponse(RESOURCES);
+      }
       if (url.pathname === '/api/v1/self-service' && method === 'GET') {
         return jsonResponse(SUMMARY);
       }
@@ -168,6 +178,9 @@ test('an administrator approves a pending request after confirmation', async () 
     .mockImplementation(async (input, init) => {
       const url = new URL(String(input), 'http://localhost');
       const method = init?.method ?? 'GET';
+      if (url.pathname === '/api/v1/intelligence/resources') {
+        return jsonResponse(RESOURCES);
+      }
       if (url.pathname === '/api/v1/self-service' && method === 'GET') {
         return jsonResponse({
           ...SUMMARY,
@@ -218,4 +231,27 @@ test('shows a notice when Jenkins is not reachable', async () => {
   expect(
     await screen.findByText('Jenkins is not reachable right now.'),
   ).toBeInTheDocument();
+});
+
+
+test('blocks deployment requests when host resources are exhausted', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = new URL(String(input), 'http://localhost');
+    if (url.pathname === '/api/v1/self-service') return jsonResponse(SUMMARY);
+    if (url.pathname === '/api/v1/intelligence/resources') {
+      return jsonResponse({
+        ...RESOURCES,
+        level: 'blocked',
+        can_schedule: false,
+        reasons: ['disk usage 95% >= 90%'],
+      });
+    }
+    throw new Error(`Unexpected request: ${url.pathname}`);
+  });
+
+  renderSelfService();
+
+  expect(await screen.findByText('disk usage 95% >= 90%')).toBeInTheDocument();
+  expect(screen.getByText('Scheduling blocked')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Submit request' })).toBeDisabled();
 });

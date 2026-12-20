@@ -234,6 +234,12 @@ const RESPONSES: Record<string, unknown> = {
       client_ip: '127.0.0.1',
     },
   ],
+  '/api/v1/intelligence/resources': {
+    level: 'ok',
+    reasons: [],
+    metrics: { cpu_count: 4, load_1: 0.4, memory_percent: 40, disk_percent: 50 },
+    can_schedule: true,
+  },
   '/api/v1/self-service': {
     user: { username: 'admin', role: 'admin' },
     capabilities: { can_request_deployment: true, can_decide_deployment: true },

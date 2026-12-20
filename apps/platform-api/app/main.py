@@ -25,6 +25,7 @@ from .routers import (
     containers,
     health,
     infrastructure,
+    intelligence,
     logs,
     monitoring,
     pipelines,
@@ -154,6 +155,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(projects.router)
     app.include_router(self_service.router)
     app.include_router(infrastructure.router)
+    app.include_router(intelligence.router)
     app.include_router(audit.router)
     app.include_router(users.router)
 
