@@ -793,3 +793,6 @@ privilege by default. They can be enabled on a host-run API with access to
 M7 portal polish and final hardening: responsive checks across both themes,
 an approved live smoke test of guarded actions when the stack is next started,
 and final documentation cleanup.
+
+- `POST /api/v1/auth/logout` revokes the presented JWT (by `jti`) until its natural expiry; revoked tokens get `401`.
+

@@ -798,3 +798,36 @@ class ResticRunRepository:
         return self._connection.execute(
             "SELECT * FROM restic_runs ORDER BY id DESC LIMIT ?", (limit,)
         ).fetchall()
+
+
+class RevokedTokenRepository:
+    """Revoked JWT IDs until their natural expiry."""
+
+    def __init__(self, connection: Connection) -> None:
+        self._connection = connection
+
+    def is_revoked(self, jti: str) -> bool:
+        return (
+            self._connection.execute(
+                "SELECT 1 FROM revoked_tokens WHERE jti = ?", (jti,)
+            ).fetchone()
+            is not None
+        )
+
+    def revoke(self, *, jti: str, expires_at: int, revoked_by: str) -> None:
+        import time
+
+        self._connection.execute(
+            "DELETE FROM revoked_tokens WHERE expires_at < ?", (int(time.time()),)
+        )
+        self._connection.execute(
+            "DELETE FROM revoked_tokens WHERE jti = ?", (jti,)
+        )
+        self._connection.execute(
+            """
+            INSERT INTO revoked_tokens (jti, revoked_at, expires_at, revoked_by)
+            VALUES (?, ?, ?, ?)
+            """,
+            (jti, utc_now(), expires_at, revoked_by),
+        )
+        self._connection.commit()

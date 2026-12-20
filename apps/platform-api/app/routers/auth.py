@@ -4,15 +4,23 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.security import HTTPAuthorizationCredentials
 from starlette.concurrency import run_in_threadpool
 
 from ..config import Settings
 from ..db import Connection
 from ..deps import UserPrincipal, get_current_user, get_db, get_settings, get_throttle
+from ..deps import bearer_scheme
 from ..models import LoginRequest, TokenResponse, UserOut
-from ..repositories import AuditRepository, UserRepository
-from ..security import LoginThrottle, create_access_token, hash_password, verify_password
+from ..repositories import AuditRepository, RevokedTokenRepository, UserRepository
+from ..security import (
+    LoginThrottle,
+    create_access_token,
+    decode_access_token,
+    hash_password,
+    verify_password,
+)
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
@@ -90,3 +98,29 @@ async def login(
 @router.get("/me", response_model=UserOut)
 def me(user: UserPrincipal = Depends(get_current_user)) -> UserOut:
     return UserOut(username=user.username, role=user.role)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    user: UserPrincipal = Depends(get_current_user),
+    connection: Connection = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> Response:
+    """Revoke the presented token until its natural expiry."""
+
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated"
+        )
+    payload = decode_access_token(settings, credentials.credentials)
+    jti = payload.get("jti")
+    expires_at = payload.get("exp")
+    if isinstance(jti, str) and isinstance(expires_at, int):
+        RevokedTokenRepository(connection).revoke(
+            jti=jti, expires_at=expires_at, revoked_by=user.username
+        )
+    AuditRepository(connection).record(
+        actor=user.username, action="auth.logout", outcome="success"
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
