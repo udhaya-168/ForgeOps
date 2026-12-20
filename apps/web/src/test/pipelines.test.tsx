@@ -17,7 +17,7 @@ test('renders Jenkins jobs', async () => {
     }],
   } as Response);
 
-  render(<ThemeProvider><MemoryRouter initialEntries={['/pipelines']}><App /></MemoryRouter></ThemeProvider>);
+  render(<ThemeProvider><MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/pipelines']}><App /></MemoryRouter></ThemeProvider>);
   expect(await screen.findByText('forgeops-pipeline')).toBeInTheDocument();
   expect(screen.getByText('#25')).toBeInTheDocument();
 });

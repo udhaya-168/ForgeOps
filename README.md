@@ -134,7 +134,7 @@ See [AGENTS.md](AGENTS.md) for the full working rules and
 
 ### Getting started
 
-Current milestone: Phase 03.1 — Guarded deploy and rollback actions.
+Current milestone: Phase 03.2 — Portal responsive polish and verification.
 
 ### Local access
 
@@ -209,5 +209,10 @@ Settings (non-secret runtime configuration and theme selection), completing all
 18 portal module pages. Phase 03.1 adds guarded deploy and rollback endpoints
 and portal confirmation controls with developer/admin RBAC, strict
 confirmation, single-flight locking, safe result handling, and audit records;
-actions are disabled by default and in the Compose runtime. K12 final
+actions are disabled by default and in the Compose runtime.
+Phase 03.2 adds the responsive portal work: a mobile navigation drawer, wrap
+friendly headers/actions/grids, bounded scrollable modals and tables, token
+based overlay/shadow variables for both themes, cleaned login and log query
+styling, and an all-routes/two-theme smoke suite that renders every nav route
+plus login and not-found with no `console.error` calls. K12 final
 documentation and interview prep is in progress.

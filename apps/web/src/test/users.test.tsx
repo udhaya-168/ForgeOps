@@ -36,7 +36,7 @@ function renderUsers() {
   setToken('test-token');
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={['/users']}>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/users']}>
         <App />
       </MemoryRouter>
     </ThemeProvider>,

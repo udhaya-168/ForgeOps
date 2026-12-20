@@ -1,6 +1,6 @@
 # ForgeOps Developer Portal — UI/UX Plan
 
-Status: **In progress** (M3 dashboard wiring done; M4 Alerts slice done 2026-12-19; Phase 01.3 serves the built SPA and platform API through the Nginx runtime container; Phase 02.1 wires Users and Audit Logs; Phase 02.2 wires Registry, Deployment, Release Management, and Rollback; Phase 02.3 wires Security Center, Backup & Recovery, and Settings; Phase 03.1 adds guarded deploy/rollback actions; all 18 module pages live; 54 web tests passing).
+Status: **In progress** (M3 dashboard wiring done; M4 Alerts slice done 2026-12-19; Phase 01.3 serves the built SPA and platform API through the Nginx runtime container; Phase 02.1 wires Users and Audit Logs; Phase 02.2 wires Registry, Deployment, Release Management, and Rollback; Phase 02.3 wires Security Center, Backup & Recovery, and Settings; Phase 03.1 adds guarded deploy/rollback actions; Phase 03.2 adds responsive shell, mobile navigation, and all-routes/two-theme smoke tests; all 18 module pages live; 99 web tests passing).
 
 ## 1. Audit result
 
@@ -91,7 +91,7 @@ Each page: title, description, actions, real data, loading/empty/error states.
 | M4 | First module pages | **Done** — Alerts, Monitoring, Source Control, Pipelines, Builds, Logs wired to real APIs |
 | M5 | Remaining modules | **Done** — all 18 module pages live: Containers, Registry, Deployment, Release Management, Rollback, Security Center, Infrastructure, Backup & Recovery, Users, Audit Logs, Settings wired to real APIs |
 | M6 | Integration + hardening | **Done** — guarded deploy/rollback controls with developer/admin RBAC, explicit confirmation modals, status-aware enablement, safe feedback, and API audit records |
-| M7 | Responsive + testing | Both themes across all pages, no console errors, docs |
+| M7 | Responsive + testing | **Done** — mobile navigation drawer, responsive layout/CSS, theme-token overlays and shadows, cleaned login/log styling, all routes smoke-tested in dark and light themes with zero console errors, docs updated |
 
 ## 6. Resource estimate
 
@@ -159,7 +159,29 @@ Each page: title, description, actions, real data, loading/empty/error states.
   `containers/nginx/`, `security/`, and `backups/`; Gitleaks scan reported no
   leaks.
 
-## 12. Phase 03.1 verification (2026-12-20)
+## 12. Phase 03.2 verification (2026-12-20)
+
+- Web: 99 passed across 18 test files; `tsc --noEmit && vite build` succeeded.
+- Every nav route (Dashboard, Projects, Source Control, CI/CD Pipelines,
+  Build Management, Container Management, Registry, Deployment, Release
+  Management, Rollback, Security Center, Infrastructure, Monitoring, Logs,
+  Alerts, Backup & Recovery, User Management, Audit Logs, Settings) plus the
+  login page and the not-found page renders in both dark and light themes
+  with no `console.error` calls.
+- Shell tests cover the mobile navigation drawer (open/close, Escape,
+  backdrop click, navigate-away close), the desktop sidebar collapse with
+  localStorage persistence, and topbar menu toggle state.
+- Responsive CSS: page headers and action rows wrap, summary/dashboard
+  grids collapse to a single column below 860px, cards/modal bodies scroll
+  inside bounded modals, log rows and table containers use overflow rules
+  instead of inline styles, and long values wrap.
+- Theme tokens now include shared `--overlay`, `--shadow-menu`,
+  `--shadow-modal`, and `--on-danger` tokens used by the sidebar drawer,
+  search dropdowns, and modal overlays in both themes.
+- React Router v7 future flags are opted in in the test router setup so no
+  future-flag warnings appear.
+
+## 13. Phase 03.1 verification (2026-12-20)
 
 - Platform API: 134 passed, 1 optional PostgreSQL integration test skipped.
 - Web: 54 passed across 16 test files; `tsc --noEmit && vite build` succeeded.

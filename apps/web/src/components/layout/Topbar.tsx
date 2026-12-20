@@ -1,12 +1,20 @@
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ChevronRight, CircleUser, Search } from 'lucide-react';
+import { ChevronRight, CircleUser, Menu, Search } from 'lucide-react';
 import { ThemeSelector } from '../ui/ThemeSelector';
 import { Dropdown, DropdownItem } from '../ui/navigation';
 import { allNavItems } from './navigation';
 import { clearToken } from '../../lib/api';
 
-export function Topbar() {
+interface TopbarProps {
+  navigationOpen?: boolean;
+  onToggleNavigation?: () => void;
+}
+
+export function Topbar({
+  navigationOpen = false,
+  onToggleNavigation,
+}: TopbarProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
@@ -28,6 +36,17 @@ export function Topbar() {
 
   return (
     <header className="topbar">
+      <button
+        type="button"
+        className="icon-btn mobile-menu-btn"
+        aria-label={navigationOpen ? 'Close navigation' : 'Open navigation'}
+        aria-expanded={navigationOpen}
+        aria-controls="sidebar"
+        onClick={onToggleNavigation}
+      >
+        <Menu size={18} aria-hidden />
+      </button>
+
       <nav className="breadcrumb" aria-label="Breadcrumb">
         <span className="breadcrumb-root">ForgeOps</span>
         <ChevronRight size={13} aria-hidden />

@@ -14,7 +14,7 @@ test('renders log entries from the API', async () => {
     json: async () => [{ ts: '1797704223634913000', line: 'hello from loki', job: 'forgeops-journal', container: 'forgeops-api', level: 'info' }],
   } as Response);
 
-  render(<ThemeProvider><MemoryRouter initialEntries={['/logs']}><App /></MemoryRouter></ThemeProvider>);
+  render(<ThemeProvider><MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/logs']}><App /></MemoryRouter></ThemeProvider>);
   expect(await screen.findByText('hello from loki')).toBeInTheDocument();
   expect(screen.getByText('forgeops-api')).toBeInTheDocument();
 });

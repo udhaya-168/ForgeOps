@@ -40,7 +40,7 @@ function renderAudit() {
   setToken('test-token');
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={['/audit']}>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/audit']}>
         <App />
       </MemoryRouter>
     </ThemeProvider>,

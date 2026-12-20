@@ -45,7 +45,7 @@ function renderSecurity() {
   setToken('test-token');
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={['/security']}>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/security']}>
         <App />
       </MemoryRouter>
     </ThemeProvider>,
