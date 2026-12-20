@@ -117,6 +117,18 @@ Then update `containers/.env` (and `app/.env` for local development) and
 recreate the stopped containers with `podman-compose up -d`; the named volume
 and existing task rows are preserved.
 
+### Phase 01.3 verification (2026-12-20)
+
+| Check | Result |
+|---|---|
+| `nginx -t` in portal container | Syntax OK |
+| Portal routes | `/` and `/login` served the SPA; `nosniff`, `DENY`, `no-referrer` headers present |
+| Platform API probes | `/healthz` 200, `/readyz` 200 (`database: postgres`), migrations applied |
+| Task API routes | `/health`, `/ready`, `/version`, `/metrics`, `/tasks` and CRUD passed through Nginx |
+| Podman socket access | Container UID 1000 listed 14 ForgeOps containers; Podman probe `up` (3.4.4) |
+| Resource snapshot | Core stack ~118 MB combined (API 23 MB, Nginx 13 MB, Platform API 56 MB, Postgres 26 MB) |
+| Shutdown | Four core containers stopped cleanly; ports 5432/3000/8090/8080 closed |
+
 ## Practical commands
 
 ```bash

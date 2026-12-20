@@ -87,6 +87,25 @@ which `App` handles by redirecting to `/login`.
 - The PostgreSQL role password can be rotated in place with `ALTER ROLE`,
   keeping the named volume and existing Task API data.
 
+## Phase 01.4 — CI secret-scan baseline
+
+- `scripts/security-scan.sh secrets` builds a temporary export containing only
+  tracked and non-ignored untracked files (`git ls-files --cached --others
+  --exclude-standard`), then mounts that directory read-only into Gitleaks.
+  Local gitignored `app/.env`, `apps/platform-api/.env`, and `containers/.env`
+  files are never scanned or copied into the container.
+- `security/gitleaks.toml` allowlists only the exact historical readiness-audit
+  file and false-positive wording (`docs/reports/forgeops-phase13-readiness-audit.md`),
+  using both path and match conditions. Default rules and the
+  `forgeops-canary-secret` rule remain active; the canary still fails the gate.
+- Jenkins scans the Task API, Platform API, and portal images with the Trivy
+  `CRITICAL` gate and deploys with the required platform secrets supplied from
+  the Jenkins runtime environment, never from the Jenkinsfile.
+- Phase 01.4 verification (2026-12-20): repository Gitleaks scan reported no
+  leaks with local `.env` files excluded; the canary file failed with exit 1;
+  Trivy `CRITICAL` scans passed for `forgeops-task-api:0.1.0`,
+  `forgeops-platform-api:0.1.0`, and `forgeops-portal:0.1.0`.
+
 ## Policies
 
 - **Secrets:** zero findings. Gitleaks uses its default rules plus a canary

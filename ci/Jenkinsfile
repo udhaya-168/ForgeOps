@@ -25,7 +25,7 @@ pipeline {
             }
         }
 
-        stage('Unit tests') {
+        stage('Test Task API') {
             steps {
                 // Podman runs on the host; WORKSPACE is the same absolute path
                 // on host and container because Jenkins home is bind-mounted.
@@ -39,13 +39,50 @@ pipeline {
             }
         }
 
-        stage('Build image') {
+        stage('Test Platform API') {
+            steps {
+                sh '''
+                    podman run --rm \
+                      -v "$WORKSPACE/apps/platform-api:/src:ro" \
+                      -e PYTHONDONTWRITEBYTECODE=1 \
+                      docker.io/library/python:3.12-slim \
+                      sh -c '
+                        cp -r /src /tmp/platform-api &&
+                        cd /tmp/platform-api &&
+                        pip install --no-cache-dir -q -r requirements-dev.txt &&
+                        pytest -q
+                      '
+                '''
+            }
+        }
+
+        stage('Test Web') {
+            steps {
+                sh '''
+                    podman run --rm \
+                      -v "$WORKSPACE/apps/web:/app" \
+                      -w /app \
+                      docker.io/library/node:22-alpine \
+                      sh -c 'npm ci && npm test'
+                '''
+            }
+        }
+
+        stage('Build images') {
             steps {
                 sh '''
                     podman build \
                       -t "forgeops-task-api:ci-${BUILD_NUMBER}" \
                       -f "$WORKSPACE/app/Containerfile" \
                       "$WORKSPACE/app"
+                    podman build \
+                      -t "forgeops-platform-api:ci-${BUILD_NUMBER}" \
+                      -f "$WORKSPACE/apps/platform-api/Containerfile" \
+                      "$WORKSPACE/apps/platform-api"
+                    podman build \
+                      -t "forgeops-portal:ci-${BUILD_NUMBER}" \
+                      -f "$WORKSPACE/apps/web/Containerfile" \
+                      "$WORKSPACE/apps/web"
                 '''
             }
         }
@@ -58,7 +95,11 @@ pipeline {
 
         stage('Image scan') {
             steps {
-                sh './scripts/security-scan.sh image "forgeops-task-api:ci-${BUILD_NUMBER}"'
+                sh '''
+                    ./scripts/security-scan.sh image "forgeops-task-api:ci-${BUILD_NUMBER}"
+                    ./scripts/security-scan.sh image "forgeops-platform-api:ci-${BUILD_NUMBER}"
+                    ./scripts/security-scan.sh image "forgeops-portal:ci-${BUILD_NUMBER}"
+                '''
             }
         }
 
@@ -66,7 +107,10 @@ pipeline {
             steps {
                 sh '''
                     cd "$WORKSPACE/containers"
-                    POSTGRES_PASSWORD="$POSTGRES_PASSWORD" podman-compose -f compose.yml up -d
+                    POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+                    FORGEOPS_JWT_SECRET="$FORGEOPS_JWT_SECRET" \
+                    FORGEOPS_ADMIN_PASSWORD="$FORGEOPS_ADMIN_PASSWORD" \
+                    podman-compose -f compose.yml up -d
                 '''
             }
         }
@@ -74,12 +118,20 @@ pipeline {
         stage('Verify') {
             steps {
                 sh '''
-                    for i in $(seq 1 30); do
-                      if curl -fsS http://127.0.0.1:8080/ready >/dev/null 2>&1; then break; fi
+                    for i in $(seq 1 60); do
+                      if curl -fsS http://127.0.0.1:8080/ready >/dev/null 2>&1 \
+                        && curl -fsS http://127.0.0.1:8080/healthz >/dev/null 2>&1 \
+                        && curl -fsS http://127.0.0.1:8080/readyz >/dev/null 2>&1; then
+                        break
+                      fi
                       sleep 2
                     done
+                    echo "=== portal ==="
+                    curl -fsS http://127.0.0.1:8080/ | grep -q '<div id="root"></div>'
                     echo "=== health ==="
                     curl -fsS http://127.0.0.1:8080/health | python3 -m json.tool
+                    echo "=== readyz ==="
+                    curl -fsS http://127.0.0.1:8080/readyz | python3 -m json.tool
                     echo "=== tasks ==="
                     curl -fsS http://127.0.0.1:8080/tasks | python3 -m json.tool
                 '''

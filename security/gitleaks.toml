@@ -11,3 +11,13 @@ id = "forgeops-canary-secret"
 description = "Canary token used to verify the pipeline gate"
 regex = '''TEST_SECRET_[0-9]{6}'''
 tags = ["canary"]
+
+# The historical readiness audit contains inventory wording that matches the
+# generic-api-key heuristic without containing a credential. Allowlist only
+# that exact file and wording; all default rules remain active elsewhere.
+[[allowlists]]
+description = "Historical readiness audit false positive"
+paths = ['''^docs/reports/forgeops-phase13-readiness-audit\.md$''']
+regexTarget = "match"
+regexes = ['''credentials, Grafana/Prometheus data''']
+condition = "AND"
