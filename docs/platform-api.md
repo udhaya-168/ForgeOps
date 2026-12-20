@@ -1,6 +1,8 @@
 # Platform API
 
-Status: **Milestone 2 complete** (2026-12-19) — 27 tests pass, live probes verified.
+Status: **Phase 01.1 security baseline applied** (2026-12-20). Earlier sections
+below describe the original Milestone 2 build; the endpoint matrix is being
+expanded in later phases. Current automated checks: 62 platform API tests.
 
 ## 1. Purpose
 
@@ -61,9 +63,9 @@ A broken upstream can never raise through the API and break the dashboard.
 - Every login attempt is written to `audit_events` with actor, outcome and
   client address. Passwords and tokens are never logged.
 
-Tokens are stateless: logout is a client-side token discard. Revocation would
-need a token version or denylist, which is deliberately deferred until the UI
-needs it.
+Tokens are stateless: logout is a client-side token discard and the portal
+clears the token on sign-out or any API `401`. Revocation would need a token
+version or denylist, so a copied token remains valid until expiry.
 
 ## 4. Endpoints
 
@@ -93,14 +95,15 @@ Interactive docs: <http://127.0.0.1:8090/docs>.
 | `app/models.py` | Pydantic request/response models |
 | `app/adapters/` | One adapter per upstream plus the base class |
 | `app/routers/` | `auth`, `health`, `audit`, `users` routers |
-| `tests/` | 27 tests with temp DB and mocked transports |
+| `tests/` | 62 tests with temp DB and mocked transports |
 
 ## 6. Configuration
 
-Copy `apps/platform-api/.env.example` to `.env` (git-ignored) and set:
+Copy `apps/platform-api/.env.example` to `.env` (git-ignored), restrict it with
+`chmod 600 .env`, and set:
 
 ```dotenv
-FORGEOPS_ADMIN_PASSWORD=change-me-locally
+FORGEOPS_ADMIN_PASSWORD=<at least 12 random characters>
 FORGEOPS_JWT_SECRET=<openssl rand -hex 32>
 ```
 
@@ -115,9 +118,10 @@ Everything else has a loopback-friendly default. Notable variables:
 | `FORGEOPS_JENKINS_USER/TOKEN` | empty | Optional basic auth |
 | `FORGEOPS_PODMAN_SOCKET` | `/run/user/<uid>/podman/podman.sock` | Rootless socket |
 
-If `FORGEOPS_JWT_SECRET` is unset in development, an ephemeral secret is
-generated and a warning is logged; tokens die on restart. In production the
-API refuses to start without a real secret.
+`FORGEOPS_JWT_SECRET` is required in every environment: it must contain at
+least 32 random characters. Missing, short, or placeholder values stop startup
+with an error. If `FORGEOPS_ADMIN_PASSWORD` is set it must be at least 12
+characters and not a known default; there is no built-in password.
 
 ## 7. Run and test
 
@@ -132,15 +136,15 @@ cp .env.example .env            # set the two secrets above
 ./scripts/platform-api.sh logs
 ./scripts/platform-api.sh stop
 
-.venv/bin/pytest                # 27 tests
+.venv/bin/pytest                # 62 tests
 ```
 
-Manual check:
+Manual check (with `FORGEOPS_ADMIN_PASSWORD` exported from your local `.env`):
 
 ```bash
 TOKEN=$(curl -s -X POST http://127.0.0.1:8090/api/v1/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"change-me-locally"}' |
+  -d "{\"username\":\"admin\",\"password\":\"${FORGEOPS_ADMIN_PASSWORD}\"}" |
   python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
 
 curl -s http://127.0.0.1:8090/api/v1/health \
@@ -170,7 +174,8 @@ curl -s http://127.0.0.1:8090/api/v1/health \
 | Podman `down` with `socket not found` | Rootless socket path/UID mismatch |
 | `degraded` with `HTTP 403` | Credentials missing for that upstream |
 | `no such table: users` | `data/` not writable or lifespan startup skipped |
-| Tokens invalid after restart | `FORGEOPS_JWT_SECRET` unset (ephemeral mode) |
+| API refuses to start at boot | `FORGEOPS_JWT_SECRET` missing/weak or admin password is a known default |
+| Tokens invalid after restart | `FORGEOPS_JWT_SECRET` changed or rotated |
 
 Logs: `/tmp/opencode/forgeops-platform-api.log`.
 

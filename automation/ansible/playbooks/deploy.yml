@@ -4,9 +4,16 @@
   gather_facts: false
   vars:
     compose_dir: "{{ repo_root }}/containers"
-    db_password: "{{ lookup('env', 'POSTGRES_PASSWORD') | default('change-me-locally', true) }}"
+    db_password: "{{ lookup('env', 'POSTGRES_PASSWORD') }}"
 
   tasks:
+    - name: Require a non-default database password
+      ansible.builtin.assert:
+        that:
+          - db_password | length >= 12
+          - db_password not in ['change-me-locally', 'local-dev-password']
+        fail_msg: "POSTGRES_PASSWORD must be set to a non-default value of at least 12 characters."
+
     - name: Ensure shared Jenkins home exists on the host path
       ansible.builtin.file:
         path: /tmp/opencode/forgeops-jenkins-home

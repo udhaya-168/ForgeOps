@@ -134,7 +134,7 @@ See [AGENTS.md](AGENTS.md) for the full working rules and
 
 ### Getting started
 
-Current milestone: Phase 12 — Final demonstration and interview prep (in progress).
+Current milestone: Phase 01.1 — Foundation security and configuration baseline.
 
 ### Local access
 
@@ -143,13 +143,15 @@ All services run locally in rootless Podman on this host:
 | Service | URL | Login |
 |---|---|---|
 | Task API (via Nginx) | http://127.0.0.1:8080 | none |
-| Gitea | http://127.0.0.1:3001 | local admin (see `containers/gitea`) |
-| Grafana | http://127.0.0.1:3002 | local admin (see `containers/monitoring`) |
-| Jenkins | http://127.0.0.1:8082 | local user account |
+| Gitea | http://127.0.0.1:3001 | `GITEA_ADMIN_USER` / `GITEA_ADMIN_PASSWORD` |
+| Grafana | http://127.0.0.1:3002 | `admin` / `GRAFANA_ADMIN_PASSWORD` |
+| Jenkins | http://127.0.0.1:8082 | `JENKINS_ADMIN_USER` / `JENKINS_ADMIN_PASSWORD` |
 | Prometheus | http://127.0.0.1:9090 | none |
 
-Credentials are local-development defaults configured in the compose files;
-they are not production secrets.
+Credentials are not stored in the repository. Supply them through environment
+variables or gitignored `.env` files with mode `600`; there are no tracked
+default passwords or webhook tokens. See
+[docs/security.md](docs/security.md) for provisioning and rotation.
 
 CI/CD is documented in [docs/jenkins.md](docs/jenkins.md).
 Configuration automation is documented in [docs/ansible.md](docs/ansible.md).

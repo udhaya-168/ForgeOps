@@ -243,7 +243,9 @@ webhook is configured for `push` events.
 
 Environment notes: Podman 3.4 requires the explicit `--remote` flag, handled by
 a PATH wrapper in the Jenkins image; Gitea only accepts gogs webhook payloads,
-so the pipeline uses `generic-webhook-trigger` with token `forgeops`.
+so the pipeline uses `generic-webhook-trigger` with the Jenkins credential
+`forgeops-webhook-token` (value supplied by `JENKINS_WEBHOOK_TOKEN`, no
+hardcoded token).
 
 Exit criteria met: a commit triggers a full pipeline with visible logs.
 

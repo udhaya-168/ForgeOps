@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect, type ReactNode } from 'react';
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { allNavItems } from './components/layout/navigation';
 import { DashboardPage } from './pages/DashboardPage';
@@ -13,13 +14,35 @@ import { BuildsPage } from './pages/BuildsPage';
 import { LogsPage } from './pages/LogsPage';
 import { ContainersPage } from './pages/ContainersPage';
 import { InfrastructurePage } from './pages/InfrastructurePage';
+import { AUTH_EXPIRED_EVENT, getToken } from './lib/api';
+
+function RequireAuth({ children }: { children: ReactNode }) {
+  if (!getToken()) {
+    return <Navigate to="/login" replace />;
+  }
+  return <>{children}</>;
+}
 
 export function App() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const onExpired = () => navigate('/login', { replace: true });
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
+  }, [navigate]);
+
   return (
     <Routes>
-      <Route element={<AppShell />}>
-        <Route index element={<Navigate to="/login" replace />} />
-        <Route path="/login" element={<LoginPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        element={
+          <RequireAuth>
+            <AppShell />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/alerts" element={<AlertsPage />} />
         <Route path="/monitoring" element={<MonitoringPage />} />

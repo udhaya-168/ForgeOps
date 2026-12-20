@@ -33,8 +33,8 @@ because this host's Podman 3.4 cannot apply compose bridge networks. No ports
 are exposed to the LAN: Prometheus listens on `127.0.0.1:9090`, Node Exporter on
 `127.0.0.1:9100`, and Grafana on `127.0.0.1:3002`.
 
-The Grafana admin password comes from `GRAFANA_ADMIN_PASSWORD` with a local-dev
-default. It is a lab default, not a production secret. Named volumes preserve
+The Grafana admin password must be supplied through
+`GRAFANA_ADMIN_PASSWORD`; there is no default. Named volumes preserve
 Prometheus time-series data and Grafana state across restarts.
 
 The dashboard is provisioned from JSON, so it survives container recreation and

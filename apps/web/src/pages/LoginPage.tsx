@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Card, Spinner } from '../components/ui/primitives';
 import { useNavigate } from 'react-router-dom';
-import { useTheme } from '../theme/ThemeProvider';
 import { PageHeader } from '../components/ui/PageHeader';
+import { getToken, setToken } from '../lib/api';
 
 export function LoginPage() {
-  const { setPreference } = useTheme();
   const navigate = useNavigate();
 
   const [username, setUsername] = useState('');
@@ -14,9 +13,9 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // If we already have a valid token, redirect home
-    const token = localStorage.getItem('forgeops.token');
-    if (token) {
+    // If we already have a token, go to the dashboard. Expired tokens are
+    // cleared centrally when an API request returns 401.
+    if (getToken()) {
       navigate('/dashboard', { replace: true });
     }
   }, [navigate]);
@@ -46,8 +45,7 @@ export function LoginPage() {
       if (!response.ok) throw new Error('Network error');
 
       const data = await response.json();
-      localStorage.setItem('forgeops.token', data.access_token);
-      setPreference(data.user.role === 'admin' ? 'dark' : 'system');
+      setToken(data.access_token);
       navigate('/dashboard', { replace: true });
     } catch (e) {
       setError((e as Error).message);
@@ -80,6 +78,7 @@ export function LoginPage() {
               <input
                 id="username"
                 type="text"
+                autoComplete="username"
                 className="form-control"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -94,6 +93,7 @@ export function LoginPage() {
               <input
                 id="password"
                 type="password"
+                autoComplete="current-password"
                 className="form-control"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -118,8 +118,7 @@ export function LoginPage() {
 
       <div className="card-footer">
         <p className="muted">
-          <a href="/settings">Forgot password?</a> — default is
-          <code>admin</code>/<code>change-me-locally</code>.
+          Use your ForgeOps account. Contact an administrator if you need access.
         </p>
       </div>
     </div>

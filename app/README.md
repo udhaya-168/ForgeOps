@@ -121,15 +121,17 @@ To use PostgreSQL locally:
 
 ```bash
 # From the repository root
+: "${POSTGRES_PASSWORD:?set a strong POSTGRES_PASSWORD first}"
 cd containers/postgres
-POSTGRES_PASSWORD=change-me-locally podman-compose up -d
+podman-compose up -d
 
 # From app/
 cd ../../app
-cat > .env <<'EOF'
+cat > .env <<EOF
 DB_DRIVER=postgres
-DATABASE_URL=postgres://forgeops:change-me-locally@127.0.0.1:5432/forgeops
+DATABASE_URL=postgres://forgeops:${POSTGRES_PASSWORD}@127.0.0.1:5432/forgeops
 EOF
+chmod 600 .env
 npm run db:migrate
 npm run test:db
 npm start
