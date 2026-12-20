@@ -45,6 +45,10 @@ def handler(request: httpx.Request) -> httpx.Response:
             )
     if path == f"/v2/{REPO}/blobs/sha256:cfg":
         return httpx.Response(200, json={"created": "2026-12-20T00:00:00Z"})
+    if path == f"/v2/{TARGET}/blobs/uploads/":
+        assert request.url.params["mount"] == "sha256:cfg"
+        assert request.url.params["from"] == REPO
+        return httpx.Response(201)
     if path == f"/v2/{TARGET}/manifests/stable":
         if request.method == "HEAD":
             return httpx.Response(404)
