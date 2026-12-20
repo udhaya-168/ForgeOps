@@ -83,10 +83,14 @@ services:
       FORGEOPS_ALERTMANAGER_URL: http://127.0.0.1:9093
       FORGEOPS_RELEASE_LOG_PATH: /app/deployment/releases.log
       FORGEOPS_NGINX_CONFIG_PATH: /app/containers/nginx/nginx.conf
+      FORGEOPS_SECURITY_DIR: /app/security
+      FORGEOPS_BACKUP_ROOT: /app/backups
     volumes:
       - /run/user/1000/podman/podman.sock:/run/podman/podman.sock
       - ../deployment:/app/deployment:ro
       - ./nginx:/app/containers/nginx:ro
+      - ../security:/app/security:ro
+      - ../backups:/app/backups:ro
     depends_on:
       - postgres
     healthcheck:

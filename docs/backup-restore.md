@@ -53,6 +53,16 @@ dashboard and datasource are provisioned from Git).
 Location: `backups/<timestamp>/` (gitignored). Override with
 `FORGEOPS_BACKUP_DIR`; change retention with `BACKUP_RETENTION` (default 7).
 
+## Portal visibility (read-only)
+
+The developer portal's **Backup & Recovery** page calls
+`GET /api/v1/backup/runs` to show timestamped runs, completeness
+(`manifest.txt` and `SHA256SUMS`), quiesce state, git branch/commit, and file
+names/counts/sizes. It never creates backups or restores data; keep using the
+commands above. Compose mounts `backups/` read-only into the platform API, and
+`backups/.gitkeep` keeps the directory present in clean clones while backup
+contents remain gitignored.
+
 ## Safety rules
 
 - Backups are timestamped: an existing backup is never overwritten.

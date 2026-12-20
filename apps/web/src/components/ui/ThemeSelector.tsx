@@ -7,11 +7,15 @@ const OPTIONS: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
   { value: 'system', label: 'System theme', icon: Monitor },
 ];
 
-export function ThemeSelector() {
+export function ThemeSelector({
+  ariaLabel = 'Theme',
+}: {
+  ariaLabel?: string;
+} = {}) {
   const { preference, setPreference } = useTheme();
 
   return (
-    <div className="theme-selector" role="group" aria-label="Theme">
+    <div className="theme-selector" role="group" aria-label={ariaLabel}>
       {OPTIONS.map(({ value, label, icon: Icon }) => (
         <button
           key={value}
