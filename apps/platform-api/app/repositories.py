@@ -198,3 +198,120 @@ class AuditRepository:
             "SELECT * FROM audit_events ORDER BY id DESC LIMIT ?",
             (limit,),
         ).fetchall()
+
+
+class AiRepository:
+    """Single-row AI provider configuration plus request/usage history."""
+
+    CONFIG_ID = 1
+
+    def __init__(self, connection: Connection) -> None:
+        self._connection = connection
+
+    def get_config(self) -> Any:
+        return self._connection.execute(
+            """
+            SELECT provider, endpoint, model, api_key_ciphertext, api_key_hint,
+                   enabled, timeout_seconds, updated_at, updated_by
+            FROM ai_provider_config
+            WHERE id = ?
+            """,
+            (self.CONFIG_ID,),
+        ).fetchone()
+
+    def save_config(
+        self,
+        *,
+        provider: str,
+        endpoint: str,
+        model: str,
+        api_key_ciphertext: str | None,
+        api_key_hint: str | None,
+        enabled: bool,
+        timeout_seconds: int,
+        updated_by: str,
+    ) -> None:
+        existing = self.get_config()
+        values = (
+            provider,
+            endpoint,
+            model,
+            api_key_ciphertext,
+            api_key_hint,
+            1 if enabled else 0,
+            timeout_seconds,
+            utc_now(),
+            updated_by,
+        )
+        if existing is None:
+            self._connection.execute(
+                """
+                INSERT INTO ai_provider_config (
+                    id, provider, endpoint, model, api_key_ciphertext,
+                    api_key_hint, enabled, timeout_seconds, updated_at,
+                    updated_by
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (self.CONFIG_ID, *values),
+            )
+        else:
+            self._connection.execute(
+                """
+                UPDATE ai_provider_config
+                SET provider = ?, endpoint = ?, model = ?,
+                    api_key_ciphertext = ?, api_key_hint = ?, enabled = ?,
+                    timeout_seconds = ?, updated_at = ?, updated_by = ?
+                WHERE id = ?
+                """,
+                (*values, self.CONFIG_ID),
+            )
+        self._connection.commit()
+
+    def record_request(
+        self,
+        *,
+        actor: str,
+        provider: str,
+        model: str,
+        purpose: str,
+        outcome: str,
+        latency_ms: int | None = None,
+        detail: str | None = None,
+        prompt_tokens: int | None = None,
+        completion_tokens: int | None = None,
+    ) -> None:
+        self._connection.execute(
+            """
+            INSERT INTO ai_request_log (
+                created_at, actor, provider, model, purpose, outcome,
+                latency_ms, detail, prompt_tokens, completion_tokens
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                utc_now(),
+                actor,
+                provider,
+                model,
+                purpose,
+                outcome,
+                latency_ms,
+                detail,
+                prompt_tokens,
+                completion_tokens,
+            ),
+        )
+        self._connection.commit()
+
+    def recent_requests(self, *, limit: int = 20) -> list[Any]:
+        return self._connection.execute(
+            """
+            SELECT created_at, actor, provider, model, purpose, outcome,
+                   latency_ms, detail, prompt_tokens, completion_tokens
+            FROM ai_request_log
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()

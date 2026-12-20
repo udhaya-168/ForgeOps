@@ -84,6 +84,12 @@ class Settings(BaseSettings):
     security_dir: Path = BASE_DIR.parent.parent / "security"
     backup_root: Path = BASE_DIR.parent.parent / "backups"
 
+    # AI providers use external APIs only (no local models). API keys are
+    # encrypted with a key derived from ai_encryption_secret when set,
+    # otherwise from the mandatory JWT secret.
+    ai_encryption_secret: str = ""
+    ai_request_timeout_seconds: int = Field(default=30, ge=1, le=120)
+
     # Guarded release actions. Disabled by default; intended for a host-run API
     # with access to the repository scripts and rootless Podman.
     actions_enabled: bool = False
@@ -116,6 +122,11 @@ class Settings(BaseSettings):
         ):
             raise RuntimeError(
                 "FORGEOPS_ADMIN_PASSWORD must be at least 12 characters and not a known default"
+            )
+
+        if self.ai_encryption_secret and len(self.ai_encryption_secret) < 32:
+            raise RuntimeError(
+                "FORGEOPS_AI_ENCRYPTION_SECRET must be at least 32 random characters"
             )
 
 

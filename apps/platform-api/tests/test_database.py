@@ -29,7 +29,7 @@ def make_settings(tmp_path, **overrides) -> Settings:
 def test_migrations_are_versioned_and_idempotent(tmp_path):
     database = Database(make_settings(tmp_path))
 
-    assert database.migrate() == ["001_initial_schema"]
+    assert database.migrate() == ["001_initial_schema", "002_ai_provider"]
     assert database.migrate() == []
 
     connection = database.connect()
@@ -49,8 +49,14 @@ def test_migrations_are_versioned_and_idempotent(tmp_path):
     finally:
         connection.close()
 
-    assert versions == ["001_initial_schema"]
-    assert {"users", "audit_events", "schema_migrations"} <= tables
+    assert versions == ["001_initial_schema", "002_ai_provider"]
+    assert {
+        "users",
+        "audit_events",
+        "ai_provider_config",
+        "ai_request_log",
+        "schema_migrations",
+    } <= tables
 
 
 def test_migration_sets_match_across_sqlite_and_postgres():
@@ -96,7 +102,7 @@ def test_migration_upgrades_legacy_sqlite_schema_without_data_loss(tmp_path):
     legacy.close()
 
     database = Database(make_settings(tmp_path))
-    assert database.migrate() == ["001_initial_schema"]
+    assert database.migrate() == ["001_initial_schema", "002_ai_provider"]
 
     connection = database.connect()
     try:
@@ -108,7 +114,10 @@ def test_migration_upgrades_legacy_sqlite_schema_without_data_loss(tmp_path):
         connection.close()
 
     assert [user["username"] for user in users] == ["legacy-admin"]
-    assert [row["version"] for row in schema_versions] == ["001_initial_schema"]
+    assert [row["version"] for row in schema_versions] == [
+        "001_initial_schema",
+        "002_ai_provider",
+    ]
 
 
 def test_user_and_audit_repositories(tmp_path):

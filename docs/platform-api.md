@@ -124,6 +124,31 @@ A broken upstream can never raise through the API and break the dashboard.
 - All three endpoints are read-only and require the `viewer` role. No scan
   execution, backup restore, or settings mutation is exposed.
 
+### AI provider settings (M01)
+
+- External model APIs only: no local model server, Ollama or GPU inference is
+  installed or required. Supported providers: OpenAI, OpenAI-compatible,
+  Anthropic and Google Gemini.
+- `GET /api/v1/settings/ai` (admin) returns the saved provider configuration
+  with `api_key_set` and a masked `api_key_masked` hint (`••••` plus the last
+  four characters). The full key is never returned.
+- `PUT /api/v1/settings/ai` (admin) saves provider, endpoint, model, timeout and
+  enablement. `api_key` is optional: omitted keeps the stored key, an empty
+  string removes it, any other value replaces it. Enabling requires a stored
+  key. Endpoints must be http(s) URLs without embedded credentials.
+- `POST /api/v1/settings/ai/test` (admin) sends one short prompt through the
+  stored configuration and returns model, latency, reply excerpt and token
+  usage, or a sanitized `502` error (401/403/429/timeout/connection failures).
+  Each attempt is written to `ai_request_log` and the audit trail
+  (`ai.config.update`, `ai.test`).
+- `GET /api/v1/settings/ai/history` (admin) lists recent AI attempts with
+  provider, model, purpose, outcome, latency and token counts. Prompt content
+  and API keys are never stored.
+- Keys are encrypted with Fernet before storage (`app/secrets.py`), using a key
+  derived with SHA-256 from `FORGEOPS_AI_ENCRYPTION_SECRET` when set, otherwise
+  from the mandatory `FORGEOPS_JWT_SECRET`. Rotating the source secret requires
+  re-entering stored keys.
+
 ### Guarded release actions (Phase 03.1)
 
 - `GET /api/v1/releases/actions` (viewer+) reports `enabled`, `busy`, the
@@ -222,6 +247,10 @@ not invalidate an already-issued token.
 | GET | `/api/v1/security/status` | viewer+ | Gitleaks config counts and report metadata |
 | GET | `/api/v1/backup/runs` | viewer+ | Local backup inventory (`limit`) |
 | GET | `/api/v1/settings` | viewer+ | Non-secret runtime configuration |
+| GET | `/api/v1/settings/ai` | admin | AI provider configuration (key masked) |
+| GET | `/api/v1/settings/ai/history` | admin | Recent AI request/usage records |
+| PUT | `/api/v1/settings/ai` | admin | Save AI provider configuration |
+| POST | `/api/v1/settings/ai/test` | admin | Test the stored AI provider connection |
 | GET | `/api/v1/users` | admin | Local user list |
 | POST | `/api/v1/users` | admin | Create local user |
 | PATCH | `/api/v1/users/{id}` | admin | Update role, active status, or password |
