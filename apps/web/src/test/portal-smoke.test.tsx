@@ -118,6 +118,7 @@ const RESPONSES: Record<string, unknown> = {
     images_available: false,
     note: 'Proposals only. Nothing is deleted automatically.',
   },
+  '/api/v1/releases/passports': [],
   '/api/v1/releases': {
     current: {
       available: true,

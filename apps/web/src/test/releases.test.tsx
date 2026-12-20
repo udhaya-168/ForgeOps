@@ -118,6 +118,43 @@ type MockOptions = {
   status?: unknown;
   deploy?: () => Response;
   rollback?: () => Response;
+  passports?: unknown;
+};
+
+const PASSPORT = {
+  id: 1,
+  version: 'v0.3.0',
+  project_id: null,
+  project_name: null,
+  commit_sha: 'abc123def456',
+  image: 'localhost/forgeops-task-api:0.3.0',
+  notes: '',
+  created_by: 'admin',
+  created_at: '2026-12-20T00:00:00+00:00',
+  updated_at: '2026-12-20T00:00:00+00:00',
+  evidence: [
+    {
+      kind: 'build',
+      status: 'present',
+      reference: 'jenkins-42',
+      detail: null,
+      recorded_by: 'admin',
+      recorded_at: '2026-12-20T00:00:00+00:00',
+    },
+  ],
+  present: 1,
+  required: 10,
+  missing: [
+    'commit',
+    'tests',
+    'security_scan',
+    'sbom',
+    'image',
+    'signature',
+    'approval',
+    'deployment',
+    'health_verification',
+  ],
 };
 
 function mockApi({
@@ -125,6 +162,7 @@ function mockApi({
   status = VIEWER_STATUS,
   deploy,
   rollback,
+  passports = [],
 }: MockOptions = {}) {
   return vi
     .spyOn(globalThis, 'fetch')
@@ -136,6 +174,16 @@ function mockApi({
       }
       if (url === '/api/v1/releases/actions' && method === 'GET') {
         return jsonResponse(status);
+      }
+      if (url === '/api/v1/releases/passports?limit=20' && method === 'GET') {
+        return jsonResponse(passports);
+      }
+      if (url === '/api/v1/releases/passports' && method === 'POST') {
+        const body = JSON.parse(String(init?.body));
+        return jsonResponse({ ...PASSPORT, id: 2, version: body.version }, 201);
+      }
+      if (url.startsWith('/api/v1/releases/passports/') && url.includes('/evidence/') && method === 'PUT') {
+        return jsonResponse({ ...PASSPORT, present: 2 });
       }
       if (url === '/api/v1/releases/deploy' && method === 'POST') {
         return deploy ? deploy() : jsonResponse(ACTION_SUCCESS);
@@ -409,4 +457,59 @@ test('hides rollback control for viewers', async () => {
   expect(
     screen.queryByRole('button', { name: 'Rollback' }),
   ).not.toBeInTheDocument();
+});
+
+
+test('lists release passports with evidence completeness', async () => {
+  mockApi({ passports: [PASSPORT] });
+
+  renderPath('/releases');
+
+  expect(await screen.findByText('v0.3.0')).toBeInTheDocument();
+  expect(screen.getByText('1/10')).toBeInTheDocument();
+  expect(screen.getByText('abc123def456')).toBeInTheDocument();
+});
+
+test('creates a release passport', async () => {
+  const fetchMock = mockApi();
+
+  renderPath('/releases');
+  fireEvent.click(await screen.findByRole('button', { name: 'New passport' }));
+  fireEvent.change(screen.getByLabelText('Version'), {
+    target: { value: 'v0.4.0' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Create passport' }));
+
+  expect(await screen.findByText('Passport v0.4.0 created.')).toBeInTheDocument();
+  const postCall = fetchMock.mock.calls.find(
+    ([url, init]) => String(url) === '/api/v1/releases/passports' && init?.method === 'POST',
+  );
+  expect(JSON.parse(String(postCall![1]!.body))).toEqual({ version: 'v0.4.0' });
+});
+
+test('records evidence from the passport detail', async () => {
+  const fetchMock = mockApi({ passports: [PASSPORT] });
+
+  renderPath('/releases');
+  fireEvent.click(await screen.findByRole('button', { name: 'View' }));
+  fireEvent.change(screen.getByLabelText('Evidence kind'), {
+    target: { value: 'tests' },
+  });
+  fireEvent.change(screen.getByLabelText('Reference'), {
+    target: { value: 'junit-1' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Record evidence' }));
+
+  await waitFor(() => {
+    const putCall = fetchMock.mock.calls.find(
+      ([url, init]) =>
+        String(url).endsWith('/evidence/tests') && init?.method === 'PUT',
+    );
+    expect(putCall).toBeDefined();
+    expect(JSON.parse(String(putCall![1]!.body))).toEqual({
+      status: 'present',
+      reference: 'junit-1',
+      detail: '',
+    });
+  });
 });
