@@ -18,6 +18,11 @@ function renderApp(initial: string) {
 beforeEach(() => {
   localStorage.clear();
   vi.restoreAllMocks();
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => [],
+  } as Response);
 });
 
 test('renders login page at root without exposing default credentials', () => {
@@ -36,12 +41,12 @@ test('redirects unauthenticated users from protected routes to login', () => {
   expect(screen.queryByRole('heading', { name: 'Projects' })).not.toBeInTheDocument();
 });
 
-test('renders a module page with a real empty state', () => {
+test('renders the projects page with a real empty state', async () => {
   setToken('test-token');
   renderApp('/projects');
 
   expect(screen.getByRole('heading', { name: 'Projects' })).toBeInTheDocument();
-  expect(screen.getByText('Not connected yet')).toBeInTheDocument();
+  expect(await screen.findByText('No projects yet')).toBeInTheDocument();
 });
 
 test('renders not-found for unknown routes', () => {
@@ -51,9 +56,10 @@ test('renders not-found for unknown routes', () => {
   expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
 });
 
-test('sign out clears the token and returns to login', () => {
+test('sign out clears the token and returns to login', async () => {
   setToken('test-token');
   renderApp('/projects');
+  await screen.findByText('No projects yet');
 
   fireEvent.click(screen.getByRole('button', { name: /account/i }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
@@ -66,6 +72,7 @@ test('session expiry event returns the user to login', async () => {
   setToken('expired-token');
   renderApp('/projects');
   expect(screen.getByRole('heading', { name: 'Projects' })).toBeInTheDocument();
+  await screen.findByText('No projects yet');
 
   act(() => {
     notifyUnauthorized();

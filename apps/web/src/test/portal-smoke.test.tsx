@@ -216,6 +216,24 @@ const RESPONSES: Record<string, unknown> = {
       client_ip: '127.0.0.1',
     },
   ],
+  '/api/v1/projects': [
+    {
+      id: 1,
+      name: 'ForgeOps Platform',
+      slug: 'forgeops-platform',
+      description: 'Self-hosted engineering platform',
+      repository_url: 'http://127.0.0.1:3001/forgeopsadmin/ForgeOps.git',
+      default_branch: 'main',
+      environment: 'local',
+      owner: 'platform-team',
+      build_config: '',
+      deploy_config: '',
+      is_archived: false,
+      health: 'configured',
+      created_at: '2026-12-20T00:00:00+00:00',
+      updated_at: '2026-12-20T00:00:00+00:00',
+    },
+  ],
   '/api/v1/settings': {
     app_name: 'ForgeOps Test',
     version: '0.2.0',
@@ -241,7 +259,7 @@ const RESPONSES: Record<string, unknown> = {
 
 const ROUTES = [
   { path: '/dashboard', heading: 'Dashboard', marker: 'Task API' },
-  { path: '/projects', heading: 'Projects', marker: 'Not connected yet' },
+  { path: '/projects', heading: 'Projects', marker: 'ForgeOps Platform' },
   { path: '/source-control', heading: 'Source Control', marker: 'local/ForgeOps' },
   { path: '/pipelines', heading: 'CI/CD Pipelines', marker: 'forgeops-pipeline' },
   { path: '/builds', heading: 'Build Management', marker: 'forgeops-pipeline' },

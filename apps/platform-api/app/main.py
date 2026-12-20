@@ -28,6 +28,7 @@ from .routers import (
     logs,
     monitoring,
     pipelines,
+    projects,
     registry,
     release_actions,
     releases,
@@ -142,6 +143,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(backup.router)
     app.include_router(settings_router.router)
     app.include_router(ai_settings.router)
+    app.include_router(projects.router)
     app.include_router(infrastructure.router)
     app.include_router(audit.router)
     app.include_router(users.router)
