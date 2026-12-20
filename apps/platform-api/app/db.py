@@ -1,40 +1,31 @@
-"""SQLite persistence for local users and the audit trail."""
+"""Database access, dialect handling and versioned schema migrations.
+
+The platform API uses PostgreSQL when ``FORGEOPS_DATABASE_URL`` is set and
+falls back to a local SQLite file (``FORGEOPS_DATABASE_PATH``) for development
+and tests. Application code talks to a small ``Connection`` wrapper that maps
+``?`` placeholders to the active driver, so repositories stay dialect-neutral.
+"""
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, Sequence
 
-from .config import Settings
-from .security import hash_password
+from .config import BASE_DIR, Settings
 
-ROLES = ("admin", "developer", "viewer")
+logger = logging.getLogger("forgeops.platform_api.db")
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT NOT NULL UNIQUE COLLATE NOCASE,
-    password_hash TEXT NOT NULL,
-    role TEXT NOT NULL CHECK (role IN ('admin', 'developer', 'viewer')),
-    is_active INTEGER NOT NULL DEFAULT 1,
-    created_at TEXT NOT NULL,
-    last_login_at TEXT
-);
+SUPPORTED_POSTGRES_SCHEMES = ("postgresql://", "postgres://")
+DEFAULT_MIGRATIONS_DIR = BASE_DIR / "migrations"
 
-CREATE TABLE IF NOT EXISTS audit_events (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    created_at TEXT NOT NULL,
-    actor TEXT NOT NULL,
-    action TEXT NOT NULL,
-    target TEXT,
-    outcome TEXT NOT NULL CHECK (outcome IN ('success', 'failure')),
-    detail TEXT,
-    client_ip TEXT
-);
-
-CREATE INDEX IF NOT EXISTS idx_audit_created_at ON audit_events (created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_audit_action ON audit_events (action);
+MIGRATIONS_TABLE_SQL = """
+CREATE TABLE IF NOT EXISTS schema_migrations (
+    version TEXT PRIMARY KEY,
+    applied_at TEXT NOT NULL
+)
 """
 
 
@@ -42,88 +33,148 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def connect(path: Path) -> sqlite3.Connection:
-    """Open a request-scoped connection.
+class Connection:
+    """Thin compatibility layer over sqlite3 and psycopg connections."""
 
-    ``check_same_thread=False`` is safe here because a connection is never
-    shared between concurrent requests; FastAPI may simply move a sync
-    dependency and an endpoint between worker threads.
-    """
+    def __init__(self, raw: Any, dialect: str) -> None:
+        self._raw = raw
+        self.dialect = dialect
 
-    path.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(path, check_same_thread=False)
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA journal_mode=WAL")
-    connection.execute("PRAGMA foreign_keys=ON")
-    return connection
+    def execute(self, sql: str, params: Sequence[Any] = ()) -> Any:
+        if self.dialect == "postgres":
+            cursor = self._raw.cursor()
+            translated = sql.replace("?", "%s")
+            if params:
+                cursor.execute(translated, params)
+            else:
+                cursor.execute(translated)
+            return cursor
+        return self._raw.execute(sql, params)
 
+    def apply_script(self, script: str) -> None:
+        if self.dialect == "postgres":
+            with self._raw.cursor() as cursor:
+                cursor.execute(script)
+        else:
+            self._raw.executescript(script)
 
-def init_db(connection: sqlite3.Connection) -> None:
-    connection.executescript(SCHEMA)
-    connection.commit()
+    def commit(self) -> None:
+        self._raw.commit()
 
+    def rollback(self) -> None:
+        self._raw.rollback()
 
-def create_user(
-    connection: sqlite3.Connection,
-    username: str,
-    password: str,
-    role: str = "viewer",
-    *,
-    iterations: int = 600_000,
-) -> int:
-    if role not in ROLES:
-        raise ValueError(f"role must be one of {ROLES}")
+    def close(self) -> None:
+        self._raw.close()
 
-    cursor = connection.execute(
-        "INSERT INTO users (username, password_hash, role, is_active, created_at) VALUES (?, ?, ?, 1, ?)",
-        (username, hash_password(password, iterations), role, utc_now()),
-    )
-    connection.commit()
-    return int(cursor.lastrowid)
+    def __enter__(self) -> "Connection":
+        return self
 
-
-def seed_admin(connection: sqlite3.Connection, settings: Settings) -> bool:
-    """Create the initial administrator when a password is configured."""
-
-    if not settings.admin_password:
-        return False
-
-    existing = connection.execute(
-        "SELECT id FROM users WHERE username = ?", (settings.admin_username,)
-    ).fetchone()
-    if existing is not None:
-        return False
-
-    create_user(
-        connection,
-        settings.admin_username,
-        settings.admin_password,
-        "admin",
-        iterations=settings.password_iterations,
-    )
-    return True
+    def __exit__(self, *exc_info: object) -> None:
+        self.close()
 
 
-def count_users(connection: sqlite3.Connection) -> int:
-    row = connection.execute("SELECT COUNT(*) AS total FROM users").fetchone()
-    return int(row["total"])
+class Database:
+    """Resolve the configured database target and open connections."""
+
+    def __init__(self, settings: Settings, *, migrations_dir: Path | None = None) -> None:
+        self._settings = settings
+        self.migrations_dir = migrations_dir or DEFAULT_MIGRATIONS_DIR
+        url = settings.database_url.strip()
+        if url:
+            if not url.startswith(SUPPORTED_POSTGRES_SCHEMES):
+                raise RuntimeError(
+                    "FORGEOPS_DATABASE_URL must start with postgresql:// or postgres://"
+                )
+            self.dialect = "postgres"
+            self._dsn = url
+            self._path: Path | None = None
+        else:
+            self.dialect = "sqlite"
+            self._dsn = str(settings.database_path)
+            self._path = settings.database_path
+
+    @property
+    def target(self) -> str:
+        """Safe description of the target for logs and readiness responses."""
+
+        if self.dialect == "postgres":
+            return "postgres"
+        return str(self._path)
+
+    def connect(self) -> Connection:
+        if self.dialect == "postgres":
+            import psycopg
+            from psycopg.rows import dict_row
+
+            raw = psycopg.connect(
+                self._dsn,
+                row_factory=dict_row,
+                connect_timeout=self._settings.database_connect_timeout_seconds,
+                application_name="forgeops-platform-api",
+            )
+            return Connection(raw, self.dialect)
+
+        assert self._path is not None
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        raw = sqlite3.connect(self._path, check_same_thread=False)
+        raw.row_factory = sqlite3.Row
+        raw.execute("PRAGMA journal_mode=WAL")
+        raw.execute("PRAGMA foreign_keys=ON")
+        return Connection(raw, self.dialect)
+
+    def migrate(self) -> list[str]:
+        """Apply pending SQL migrations for the active dialect."""
+
+        return apply_migrations(self)
+
+    def ping(self) -> bool:
+        connection = self.connect()
+        try:
+            connection.execute("SELECT 1").fetchone()
+            return True
+        finally:
+            connection.close()
 
 
-def record_audit(
-    connection: sqlite3.Connection,
-    *,
-    actor: str,
-    action: str,
-    outcome: str,
-    target: str | None = None,
-    detail: str | None = None,
-    client_ip: str | None = None,
-) -> None:
-    connection.execute(
-        """
-        INSERT INTO audit_events (created_at, actor, action, target, outcome, detail, client_ip)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        """,
-        (utc_now(), actor, action, target, outcome, detail, client_ip),
-    )
-    connection.commit()
+def migration_files(migrations_dir: Path, dialect: str) -> list[Path]:
+    directory = migrations_dir / dialect
+    if not directory.is_dir():
+        raise RuntimeError(f"Missing migration directory: {directory}")
+    return sorted(directory.glob("*.sql"))
+
+
+def apply_migrations(database: Database) -> list[str]:
+    """Apply pending migration files in sorted order and record them."""
+
+    files = migration_files(database.migrations_dir, database.dialect)
+    connection = database.connect()
+    applied_now: list[str] = []
+    try:
+        connection.execute(MIGRATIONS_TABLE_SQL)
+        connection.commit()
+        applied = {
+            row["version"]
+            for row in connection.execute(
+                "SELECT version FROM schema_migrations"
+            ).fetchall()
+        }
+        for path in files:
+            version = path.stem
+            if version in applied:
+                continue
+            script = path.read_text(encoding="utf-8")
+            connection.apply_script(script)
+            connection.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+                (version, utc_now()),
+            )
+            connection.commit()
+            applied_now.append(version)
+            logger.info("Applied database migration %s (%s)", version, database.dialect)
+        return applied_now
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()

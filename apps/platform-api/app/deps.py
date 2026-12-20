@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sqlite3
 from dataclasses import dataclass
 from typing import Iterator
 
@@ -11,7 +10,8 @@ from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .config import Settings
-from .db import connect
+from .db import Connection
+from .repositories import UserRepository
 from .security import LoginThrottle, decode_access_token
 
 ROLE_RANK = {"viewer": 1, "developer": 2, "admin": 3}
@@ -34,8 +34,8 @@ def get_throttle(request: Request) -> LoginThrottle:
     return request.app.state.login_throttle
 
 
-def get_db(request: Request) -> Iterator[sqlite3.Connection]:
-    connection = connect(request.app.state.settings.database_path)
+def get_db(request: Request) -> Iterator[Connection]:
+    connection = request.app.state.database.connect()
     try:
         yield connection
     finally:
@@ -53,7 +53,7 @@ def _unauthorized(detail: str = "Not authenticated") -> HTTPException:
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     settings: Settings = Depends(get_settings),
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: Connection = Depends(get_db),
 ) -> UserPrincipal:
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise _unauthorized()
@@ -67,10 +67,7 @@ def get_current_user(
     if not isinstance(username, str) or not username:
         raise _unauthorized("Invalid token subject")
 
-    row = connection.execute(
-        "SELECT id, username, role, is_active FROM users WHERE username = ?",
-        (username,),
-    ).fetchone()
+    row = UserRepository(connection).find_by_username(username)
     if row is None or not row["is_active"]:
         raise _unauthorized("User is not active")
 

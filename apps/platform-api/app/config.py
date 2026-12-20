@@ -44,6 +44,8 @@ class Settings(BaseSettings):
 
     # Persistence
     database_path: Path = BASE_DIR / "data" / "platform.db"
+    database_url: str = ""
+    database_connect_timeout_seconds: int = 5
 
     # Authentication
     jwt_secret: str = ""

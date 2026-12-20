@@ -9,10 +9,12 @@ from time import perf_counter
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from . import __version__
 from .config import Settings, get_settings
-from .db import connect, count_users, init_db, seed_admin
+from .db import Database
+from .repositories import UserRepository
 from .routers import alerts, audit, auth, containers, health, infrastructure, logs, monitoring, pipelines, source_control, summary, users
 from .security import LoginThrottle
 
@@ -22,15 +24,24 @@ logger = logging.getLogger("forgeops.platform_api")
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     settings.validate_security()
+    database = Database(settings)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
-        connection = connect(settings.database_path)
+        applied = database.migrate()
+        if applied:
+            logger.info(
+                "Applied %d database migration(s): %s",
+                len(applied),
+                ", ".join(applied),
+            )
+
+        connection = database.connect()
         try:
-            init_db(connection)
-            if seed_admin(connection, settings):
+            users_repository = UserRepository(connection)
+            if users_repository.seed_admin(settings):
                 logger.info("Seeded administrator %r", settings.admin_username)
-            if count_users(connection) == 0:
+            if users_repository.count() == 0:
                 logger.warning(
                     "No users configured. Set FORGEOPS_ADMIN_PASSWORD to seed an administrator."
                 )
@@ -38,10 +49,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             connection.close()
 
         logger.info(
-            "Platform API ready on http://%s:%s (environment=%s)",
+            "Platform API ready on http://%s:%s (environment=%s, database=%s)",
             settings.host,
             settings.port,
             settings.environment,
+            database.dialect,
         )
         yield
 
@@ -55,6 +67,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/openapi.json",
     )
     app.state.settings = settings
+    app.state.database = database
     app.state.login_throttle = LoginThrottle(
         settings.login_max_failures, settings.login_window_seconds
     )
@@ -109,6 +122,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "version": __version__,
             "docs": "/docs",
             "liveness": "/healthz",
+            "readiness": "/readyz",
         }
 
     @app.get("/healthz", tags=["meta"])
@@ -116,5 +130,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Unauthenticated liveness probe for Nginx or a future container healthcheck."""
 
         return {"status": "ok"}
+
+    @app.get("/readyz", tags=["meta"])
+    def readiness() -> JSONResponse:
+        """Readiness probe that verifies database connectivity."""
+
+        try:
+            database.ping()
+        except Exception as exc:
+            logger.warning(
+                "Readiness check failed: %s", exc.__class__.__name__
+            )
+            return JSONResponse(
+                status_code=503,
+                content={"status": "not_ready", "database": database.dialect},
+            )
+        return JSONResponse(
+            status_code=200,
+            content={"status": "ready", "database": database.dialect},
+        )
 
     return app

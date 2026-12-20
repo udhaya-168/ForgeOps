@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import logging
-import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from starlette.concurrency import run_in_threadpool
 
 from ..config import Settings
-from ..db import record_audit, utc_now
+from ..db import Connection
 from ..deps import UserPrincipal, get_current_user, get_db, get_settings, get_throttle
 from ..models import LoginRequest, TokenResponse, UserOut
+from ..repositories import AuditRepository, UserRepository
 from ..security import LoginThrottle, create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
@@ -31,7 +31,7 @@ async def login(
     payload: LoginRequest,
     request: Request,
     settings: Settings = Depends(get_settings),
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: Connection = Depends(get_db),
     throttle: LoginThrottle = Depends(get_throttle),
 ) -> TokenResponse:
     client_ip = _client_ip(request)
@@ -45,18 +45,16 @@ async def login(
             headers={"Retry-After": str(retry_after)},
         )
 
-    row = connection.execute(
-        "SELECT id, username, password_hash, role, is_active FROM users WHERE username = ?",
-        (payload.username,),
-    ).fetchone()
+    users_repository = UserRepository(connection)
+    audit_repository = AuditRepository(connection)
+    row = users_repository.find_for_authentication(payload.username)
 
     encoded = row["password_hash"] if row is not None else DUMMY_PASSWORD_HASH
     password_ok = await run_in_threadpool(verify_password, payload.password, encoded)
 
     if row is None or not row["is_active"] or not password_ok:
         throttle.record_failure(key)
-        record_audit(
-            connection,
+        audit_repository.record(
             actor=payload.username,
             action="auth.login",
             outcome="failure",
@@ -69,14 +67,10 @@ async def login(
         )
 
     throttle.clear(key)
-    connection.execute(
-        "UPDATE users SET last_login_at = ? WHERE id = ?", (utc_now(), row["id"])
-    )
-    connection.commit()
+    users_repository.update_last_login(row["id"])
 
     token, expires_in = create_access_token(settings, row["username"], row["role"])
-    record_audit(
-        connection,
+    audit_repository.record(
         actor=row["username"],
         action="auth.login",
         outcome="success",

@@ -1,8 +1,10 @@
 # Platform API
 
-Status: **Phase 01.1 security baseline applied** (2026-12-20). Earlier sections
+Status: **Phase 01.2 database foundation applied** (2026-12-20). Earlier sections
 below describe the original Milestone 2 build; the endpoint matrix is being
-expanded in later phases. Current automated checks: 62 platform API tests.
+expanded in later phases. Current automated checks: 70 platform API tests on
+SQLite plus 1 optional PostgreSQL integration test (skipped unless
+`FORGEOPS_TEST_DATABASE_URL` is set).
 
 ## 1. Purpose
 
@@ -13,6 +15,8 @@ entry point. It:
 - authenticates local users and issues short-lived JWTs,
 - enforces a three-level role hierarchy,
 - probes Gitea, Jenkins, Prometheus, Loki, Alertmanager and rootless Podman,
+- persists users and authentication audit events in PostgreSQL (or the SQLite
+  fallback used for local development and tests),
 - records authentication events in an audit trail.
 
 The browser never receives Gitea or Jenkins credentials: only the API talks to
@@ -29,7 +33,7 @@ flowchart LR
     API --> LOKI[Loki :3100]
     API --> AM[Alertmanager :9093]
     API -->|unix socket| PODMAN[Rootless Podman]
-    API --> DB[(SQLite users + audit)]
+    API --> DB[(PostgreSQL users + audit<br/>SQLite fallback)]
 ```
 
 Each upstream is wrapped in an adapter with a uniform contract:
@@ -42,6 +46,22 @@ check() -> ServiceHealth(name, status, latency_ms, version, detail)
 `down` (5xx, timeout, connection failure). Probes run concurrently with
 `asyncio.gather`, so total latency is the slowest service, not the sum.
 A broken upstream can never raise through the API and break the dashboard.
+
+### Database foundation (Phase 01.2)
+
+- `FORGEOPS_DATABASE_URL` selects PostgreSQL (`postgresql://...` or
+  `postgres://...`). When it is empty, the API uses SQLite at
+  `FORGEOPS_DATABASE_PATH` for lightweight local development and unit tests.
+- Versioned SQL migrations live in `migrations/sqlite/` and
+  `migrations/postgres/`. Applied versions are recorded in the
+  `schema_migrations` table, so migrations are idempotent and safe to rerun.
+- Migrations run automatically during application startup. Operators can also
+  run them explicitly with `python -m app.migrate`.
+- Repositories in `app/repositories.py` own user and audit SQL; routers and
+  dependencies do not depend on a specific driver. `app/db.py` provides a small
+  connection wrapper that translates `?` placeholders for PostgreSQL.
+- `GET /readyz` checks database connectivity and returns `503` when the
+  database is unavailable; `GET /healthz` remains a process liveness probe.
 
 ## 3. Authentication and RBAC
 
@@ -72,6 +92,7 @@ version or denylist, so a copied token remains valid until expiry.
 | Method | Path | Access | Purpose |
 |---|---|---|---|
 | GET | `/healthz` | public | Liveness probe |
+| GET | `/readyz` | public | Readiness probe (database ping) |
 | GET | `/` | public | Service metadata |
 | POST | `/api/v1/auth/login` | public | Password login |
 | GET | `/api/v1/auth/me` | viewer+ | Current user |
@@ -87,15 +108,18 @@ Interactive docs: <http://127.0.0.1:8090/docs>.
 
 | Path | Responsibility |
 |---|---|
-| `app/main.py` | App factory, lifespan, CORS, request ID and security headers |
-| `app/config.py` | `FORGEOPS_*` settings, JWT secret validation |
+| `app/main.py` | App factory, lifespan, migrations, CORS, request ID and security headers |
+| `app/config.py` | `FORGEOPS_*` settings, JWT secret and database URL validation |
 | `app/security.py` | PBKDF2 hashing, JWT encode/decode, login throttle |
-| `app/db.py` | SQLite schema, user seeding, audit writes |
+| `app/db.py` | Database abstraction (PostgreSQL/SQLite) and migration runner |
+| `app/repositories.py` | User and audit repositories (SQL and transactions) |
+| `app/migrate.py` | Explicit migration CLI (`python -m app.migrate`) |
+| `migrations/` | Versioned dialect-specific SQL migrations |
 | `app/deps.py` | Request settings, DB connection, bearer auth, role checks |
 | `app/models.py` | Pydantic request/response models |
 | `app/adapters/` | One adapter per upstream plus the base class |
 | `app/routers/` | `auth`, `health`, `audit`, `users` routers |
-| `tests/` | 62 tests with temp DB and mocked transports |
+| `tests/` | 70 SQLite tests plus 1 optional PostgreSQL integration test |
 
 ## 6. Configuration
 
@@ -111,12 +135,18 @@ Everything else has a loopback-friendly default. Notable variables:
 
 | Variable | Default | Notes |
 |---|---|---|
-| `FORGEOPS_DATABASE_PATH` | `data/platform.db` | SQLite file, ignored by Git |
+| `FORGEOPS_DATABASE_URL` | empty | PostgreSQL URL (`postgresql://...`); takes precedence over SQLite |
+| `FORGEOPS_DATABASE_PATH` | `data/platform.db` | SQLite file when `FORGEOPS_DATABASE_URL` is empty; ignored by Git |
+| `FORGEOPS_DATABASE_CONNECT_TIMEOUT_SECONDS` | `5` | PostgreSQL connection timeout in seconds |
 | `FORGEOPS_TOKEN_TTL_MINUTES` | `480` | 8-hour sessions |
 | `FORGEOPS_ADMIN_USERNAME` | `admin` | Seeded only if password is set |
 | `FORGEOPS_GITEA_TOKEN` | empty | Optional; version endpoint is public |
 | `FORGEOPS_JENKINS_USER/TOKEN` | empty | Optional basic auth |
 | `FORGEOPS_PODMAN_SOCKET` | `/run/user/<uid>/podman/podman.sock` | Rootless socket |
+
+`FORGEOPS_DATABASE_URL` may embed a password. Keep it in a git-ignored `.env`
+(mode `600`) or environment variable; the API logs only the database dialect,
+not the URL.
 
 `FORGEOPS_JWT_SECRET` is required in every environment: it must contain at
 least 32 random characters. Missing, short, or placeholder values stop startup
@@ -126,17 +156,31 @@ characters and not a known default; there is no built-in password.
 ## 7. Run and test
 
 ```bash
+# From apps/platform-api
 cd apps/platform-api
 python3 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
-cp .env.example .env            # set the two secrets above
+cp .env.example .env            # set the secrets above, then: chmod 600 .env
 
-./scripts/platform-api.sh start # from the repo root
+.venv/bin/python -m app.migrate # optional: startup also applies migrations
+.venv/bin/pytest                # 70 tests; PostgreSQL integration test skipped by default
+```
+
+Start and inspect the local API from the repository root:
+
+```bash
+./scripts/platform-api.sh start
 ./scripts/platform-api.sh status
 ./scripts/platform-api.sh logs
 ./scripts/platform-api.sh stop
+```
 
-.venv/bin/pytest                # 62 tests
+Run the optional PostgreSQL integration test against a disposable database
+whose name contains `test` (the test truncates its tables):
+
+```bash
+FORGEOPS_TEST_DATABASE_URL="postgresql://forgeops:${POSTGRES_PASSWORD}@127.0.0.1:5432/forgeops_test" \
+  .venv/bin/pytest tests/test_postgres_integration.py
 ```
 
 Manual check (with `FORGEOPS_ADMIN_PASSWORD` exported from your local `.env`):
@@ -151,7 +195,19 @@ curl -s http://127.0.0.1:8090/api/v1/health \
   -H "Authorization: Bearer $TOKEN" | python3 -m json.tool
 ```
 
-## 8. Verified behaviour (2026-12-19)
+## 8. Verified behaviour
+
+### Phase 01.2 verification (2026-12-20)
+
+| Check | Result |
+|---|---|
+| SQLite test suite | 70 passed, 1 skipped (optional PostgreSQL integration) |
+| PostgreSQL 16-alpine integration (temporary container) | Passed: migrations, idempotent rerun, `/readyz`, admin/viewer login, users, audit |
+| Legacy SQLite schema upgrade | Existing user row preserved; `001_initial_schema` recorded |
+| Migration parity check | SQLite and PostgreSQL migration versions match |
+| Startup with invalid database URL | Rejected before serving requests |
+
+### Original Milestone 2 verification (2026-12-19)
 
 | Check | Result |
 |---|---|
@@ -173,8 +229,11 @@ curl -s http://127.0.0.1:8090/api/v1/health \
 | Service `down` with `connection failed` | Upstream not running or wrong port |
 | Podman `down` with `socket not found` | Rootless socket path/UID mismatch |
 | `degraded` with `HTTP 403` | Credentials missing for that upstream |
-| `no such table: users` | `data/` not writable or lifespan startup skipped |
-| API refuses to start at boot | `FORGEOPS_JWT_SECRET` missing/weak or admin password is a known default |
+| `no such table: users` | Migrations did not run or `data/` not writable |
+| API refuses to start at boot | `FORGEOPS_JWT_SECRET` missing/weak, admin password is a known default, or `FORGEOPS_DATABASE_URL` has an unsupported scheme |
+| `psycopg` import error | Install API dependencies: `.venv/bin/pip install -r requirements-dev.txt` |
+| `/readyz` returns `503` | PostgreSQL is stopped/unreachable or credentials in `FORGEOPS_DATABASE_URL` are wrong; check container and connection URL |
+| Migration fails midway | Fix the error and rerun; applied versions are recorded in `schema_migrations` and migration files are idempotent |
 | Tokens invalid after restart | `FORGEOPS_JWT_SECRET` changed or rotated |
 
 Logs: `/tmp/opencode/forgeops-platform-api.log`.
@@ -197,6 +256,13 @@ PBKDF2 is deliberately slow and salted, so offline guessing is expensive.
 Argon2id is the modern first choice; PBKDF2 is used here because it is in the
 Python standard library, keeping the dependency surface small. The stored
 iteration count allows migration.
+
+**Intermediate — Why versioned migrations instead of `CREATE TABLE IF NOT EXISTS` at startup?**
+Migrations make schema changes explicit, ordered and auditable. The
+`schema_migrations` table records which versions ran, so deployments can be
+repeated safely and new columns or indexes reach existing databases without
+manual SQL. `IF NOT EXISTS` is still used inside migration `001` to make the
+baseline safe on databases created before migrations were introduced.
 
 **Advanced — What does `degraded` vs `down` mean?**
 `degraded` means the service answered but is not usable (4xx: unauthorised or
