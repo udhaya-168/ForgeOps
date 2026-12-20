@@ -1,11 +1,14 @@
 # Jenkins 2.541.3 (LTS) with a Podman 3.4.4 client that matches this host's
 # rootless Podman service. The plugin manager is copied from the official image.
-FROM docker.io/jenkins/jenkins:lts-jdk17 AS plugin-manager
+FROM docker.io/jenkins/jenkins:lts-jdk21 AS plugin-manager
 
 FROM docker.io/library/ubuntu:22.04
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      openjdk-17-jre-headless \
+      openjdk-21-jre-headless \
+      fontconfig \
+      libfreetype6 \
+      libharfbuzz0b \
       podman \
       git \
       curl \
