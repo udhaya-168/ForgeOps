@@ -129,6 +129,25 @@ which `App` handles by redirecting to `/login`.
   flows, RBAC denials, duplicate conflicts, validation, last-admin/self-lockout
   protection, and audit records without password leakage.
 
+## Phase 02.2 — Read-only registry and release visibility
+
+- `GET /api/v1/registry/images` and `GET /api/v1/releases` are read-only and
+  require the `viewer` role. No mutation, deploy, rollback, or delete actions
+  are exposed by the portal or API.
+- Podman image data is reduced to a safe allowlist (short ID, tags, creation
+  time, size, container count/usage); labels and build history are discarded.
+- Release files are read from server-configured paths, not request input:
+  `FORGEOPS_RELEASE_LOG_PATH` and `FORGEOPS_NGINX_CONFIG_PATH`. Compose mounts
+  the `deployment/` and `containers/nginx/` directories read-only into the
+  platform API container.
+- `deployment/releases.log` contains image tags, ports, outcomes, and short
+  failure reasons — no credentials. Malformed lines and invalid timestamps are
+  skipped without failing the endpoint, and missing files return an explicit
+  unavailable/empty state.
+- Phase 02.2 verification (2026-12-20): Platform API 95 passed with 1 optional
+  PostgreSQL test skipped, web 36 passed, production Vite build succeeded,
+  Compose config validated, and the Gitleaks repository scan reported no leaks.
+
 ## Policies
 
 - **Secrets:** zero findings. Gitleaks uses its default rules plus a canary

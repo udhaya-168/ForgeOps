@@ -1,6 +1,6 @@
 # ForgeOps Developer Portal — UI/UX Plan
 
-Status: **In progress** (M3 dashboard wiring done; M4 Alerts slice done 2026-12-19; Phase 01.3 serves the built SPA and platform API through the Nginx runtime container; Phase 02.1 wires the Users and Audit Logs pages, 29 web tests passing).
+Status: **In progress** (M3 dashboard wiring done; M4 Alerts slice done 2026-12-19; Phase 01.3 serves the built SPA and platform API through the Nginx runtime container; Phase 02.1 wires Users and Audit Logs; Phase 02.2 wires Registry, Deployment, Release Management, and Rollback; 36 web tests passing).
 
 ## 1. Audit result
 
@@ -89,7 +89,7 @@ Each page: title, description, actions, real data, loading/empty/error states.
 | M2 | Platform API foundation | **Done** — FastAPI app, six adapters, JWT/RBAC login, audit trail; 27 tests, live health `up` |
 | M3 | Dashboard | **Done** — login, JWT storage, /api/v1/summary, real service/metric cards, Nginx /api proxy |
 | M4 | First module pages | **Done** — Alerts, Monitoring, Source Control, Pipelines, Builds, Logs wired to real APIs |
-| M5 | Remaining modules | **In progress** — Containers, Infrastructure, Users, Audit live. Remaining: Registry, Deployment, Release, Rollback, Security, Backup, Settings |
+| M5 | Remaining modules | **In progress** — Containers, Registry, Deployment, Release Management, Rollback, Infrastructure, Users, Audit live. Remaining: Security, Backup, Settings |
 | M6 | Integration + hardening | Real actions (deploy/rollback with confirmations), RBAC tests |
 | M7 | Responsive + testing | Both themes across all pages, no console errors, docs |
 
@@ -129,3 +129,16 @@ Each page: title, description, actions, real data, loading/empty/error states.
 - Shared API helpers now support authenticated `POST` and `PATCH` plus
   FastAPI validation-message extraction; tokens still live in localStorage
   and `401` responses clear them centrally.
+
+## 10. Phase 02.2 verification (2026-12-20)
+
+- Platform API: 95 passed, 1 optional PostgreSQL integration test skipped.
+- Web: 36 passed across 13 test files; `tsc --noEmit && vite build` succeeded.
+- `/registry`: local Podman image inventory with tags, short IDs, creation
+  time, size, and container usage; states clearly that no remote registry is
+  contacted.
+- `/deployments`, `/releases`, `/rollback`: read-only history from
+  `deployment/releases.log` plus the current `api_green`/`api_blue` Nginx
+  upstream ports, with loading/empty/error states and no execute controls.
+- Compose configuration validates with read-only mounts for the deployment log
+  directory and Nginx config directory; Gitleaks scan reported no leaks.

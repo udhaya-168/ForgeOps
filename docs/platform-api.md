@@ -1,9 +1,9 @@
 # Platform API
 
-Status: **Phase 02.1 user management and audit center applied** (2026-12-20).
+Status: **Phase 02.2 registry and release visibility applied** (2026-12-20).
 Earlier sections below describe the original Milestone 2 build; the endpoint
 matrix and verified behaviour are expanded in later phases. Current automated
-checks: 83 platform API tests passed on SQLite plus 1 optional PostgreSQL
+checks: 95 platform API tests passed on SQLite plus 1 optional PostgreSQL
 integration test (skipped unless `FORGEOPS_TEST_DATABASE_URL` is set).
 
 ## 1. Purpose
@@ -17,7 +17,9 @@ entry point. It:
 - probes Gitea, Jenkins, Prometheus, Loki, Alertmanager and rootless Podman,
 - persists users and authentication/user-management audit events in
   PostgreSQL (or the SQLite fallback used for local development and tests),
-- records authentication and user-management events in an audit trail.
+- records authentication and user-management events in an audit trail,
+- serves read-only local Podman image inventory and blue-green release/rollback
+  history from `deployment/releases.log` and Nginx upstream configuration.
 
 The browser never receives Gitea or Jenkins credentials: only the API talks to
 them, server-side.
@@ -78,6 +80,23 @@ A broken upstream can never raise through the API and break the dashboard.
 - Runtime secrets come from gitignored `containers/.env` (mode `600`); the
   container image excludes `.env` files via `.dockerignore`.
 
+### Release and registry visibility (Phase 02.2)
+
+- `GET /api/v1/registry/images` asks the Podman adapter for
+  `/libpod/images/json` and `/libpod/containers/json?all=true`, then returns a
+  sanitized inventory: short ID, tags, creation time, size, and container
+  usage. Labels and image history are discarded; missing socket or Podman
+  failures map to `502`.
+- `GET /api/v1/releases` parses `deployment/releases.log` into newest-first
+  deployment/rollback events and reads the `api_green` (serving) and
+  `api_blue` (standby) ports from `containers/nginx/nginx.conf`. `limit`
+  defaults to `100` (maximum `500`) while `total` reports all valid events.
+- Malformed log lines and invalid timestamps are skipped. Missing files return
+  an explicit unavailable/empty response (`log_available: false`) instead of
+  failing the endpoint; unreadable paths return `503`.
+- Both endpoints are read-only and require the `viewer` role. No deploy,
+  rollback, or image-management action is exposed.
+
 ## 3. Authentication and RBAC
 
 | Role | Rank | Can do |
@@ -133,6 +152,8 @@ not invalidate an already-issued token.
 | GET | `/api/v1/auth/me` | viewer+ | Current user |
 | GET | `/api/v1/health` | viewer+ | All six probes at once |
 | GET | `/api/v1/health/{service}` | viewer+ | One probe |
+| GET | `/api/v1/registry/images` | viewer+ | Local Podman image inventory |
+| GET | `/api/v1/releases` | viewer+ | Release/rollback history and current routing (`limit`) |
 | GET | `/api/v1/users` | admin | Local user list |
 | POST | `/api/v1/users` | admin | Create local user |
 | PATCH | `/api/v1/users/{id}` | admin | Update role, active status, or password |
@@ -158,8 +179,8 @@ Interactive docs: <http://127.0.0.1:8090/docs>.
 | `app/deps.py` | Request settings, DB connection, bearer auth, role checks |
 | `app/models.py` | Pydantic request/response models |
 | `app/adapters/` | One adapter per upstream plus the base class |
-| `app/routers/` | `auth`, `health`, `audit`, `users` routers |
-| `tests/` | 83 SQLite tests plus 1 optional PostgreSQL integration test |
+| `app/routers/` | Auth, health, users, audit, registry, releases, and upstream read routers |
+| `tests/` | 95 SQLite tests plus 1 optional PostgreSQL integration test |
 
 ## 6. Configuration
 
@@ -183,6 +204,8 @@ Everything else has a loopback-friendly default. Notable variables:
 | `FORGEOPS_GITEA_TOKEN` | empty | Optional; version endpoint is public |
 | `FORGEOPS_JENKINS_USER/TOKEN` | empty | Optional basic auth |
 | `FORGEOPS_PODMAN_SOCKET` | `/run/user/<uid>/podman/podman.sock` | Rootless socket |
+| `FORGEOPS_RELEASE_LOG_PATH` | `deployment/releases.log` | Read-only release log; in Compose `/app/deployment/releases.log` |
+| `FORGEOPS_NGINX_CONFIG_PATH` | `containers/nginx/nginx.conf` | Read-only Nginx config for `api_green`/`api_blue` ports; in Compose `/app/containers/nginx/nginx.conf` |
 
 `FORGEOPS_DATABASE_URL` may embed a password. Keep it in a git-ignored `.env`
 (mode `600`) or environment variable; the API logs only the database dialect,
@@ -203,7 +226,7 @@ python3 -m venv .venv
 cp .env.example .env            # set the secrets above, then: chmod 600 .env
 
 .venv/bin/python -m app.migrate # optional: startup also applies migrations
-.venv/bin/pytest                # 83 passed; PostgreSQL integration test skipped by default
+.venv/bin/pytest                # 95 passed; PostgreSQL integration test skipped by default
 ```
 
 Start and inspect the local API from the repository root:
@@ -250,6 +273,19 @@ curl -s http://127.0.0.1:8090/api/v1/health \
 ```
 
 ## 8. Verified behaviour
+
+### Phase 02.2 verification (2026-12-20)
+
+| Check | Result |
+|---|---|
+| Platform API tests | 95 passed, 1 optional PostgreSQL integration test skipped |
+| Web tests and build | 36 passed; `tsc --noEmit && vite build` passed |
+| Registry inventory | Local images returned with sanitized fields and container usage; labels/history excluded; viewer allowed, unauthenticated `401`, Podman failure `502` |
+| Release history | 3 valid fixture events returned newest-first; 4 malformed lines skipped; `limit` applied while `total` preserved; invalid limits `422` |
+| Current routing | `api_green` 3000 serving / `api_blue` 3010 standby parsed from Nginx config; missing files return `available: false`, `log_available: false`, empty events; unreadable file `503` |
+| Portal | `/registry`, `/deployments`, `/releases`, `/rollback` wired to live APIs with loading/empty/error states and no execute controls |
+| Container config | `podman-compose config` validated with read-only deployment and nginx directory mounts |
+| Secret scan | Gitleaks repository scan reported no leaks |
 
 ### Phase 02.1 verification (2026-12-20)
 
@@ -321,6 +357,9 @@ curl -s http://127.0.0.1:8090/api/v1/health \
 | `409 Username already exists` | Usernames are unique case-insensitively; choose another name |
 | `400 ... active administrator` / `... own role` | Lockout safeguard blocked demoting/deactivating the last admin or your own account |
 | `422` on user create/update | Check username format (3–64), password length (12–256), role value, and that the PATCH body is not empty |
+| `/api/v1/registry/images` returns `502` | Rootless Podman socket missing/inaccessible; check `FORGEOPS_PODMAN_SOCKET` and container UID mapping |
+| Release pages show `unavailable` or empty history | `FORGEOPS_RELEASE_LOG_PATH` or `FORGEOPS_NGINX_CONFIG_PATH` missing/not mounted; check Compose read-only mounts and log line format |
+| `503` from `/api/v1/releases` | Configured release path exists but cannot be read (permissions or directory instead of file) |
 
 Logs: `/tmp/opencode/forgeops-platform-api.log`.
 
@@ -377,8 +416,30 @@ effective immediately. Stateless JWTs still remain valid after a password
 reset until expiry, which is why token versioning or a denylist is a later
 hardening step.
 
+**Beginner — Why show local Podman images instead of a remote registry?**
+This stack stores images locally and does not contact an external registry.
+Showing the rootless engine's actual image inventory is truthful and useful for
+reviewing what containers are running, with no fabricated registry data.
+
+**Intermediate — Why skip malformed release-log lines instead of failing?**
+Operational logs are append-only and can be truncated or hand-edited. One bad
+line should not hide valid deployment history, so parsing validates timestamp
+and shape per line, skips bad entries, and returns only sanitized fields.
+
+**Advanced — Why read the serving port from Nginx configuration instead of the last log line?**
+The Nginx upstream block is the source of truth for live traffic. The log may
+be stale or missing, a failed deploy leaves routing unchanged, or someone may
+have edited the configuration directly. Reading both lets the UI show history
+next to the actual current `api_green`/`api_blue` ports.
+
+**Scenario — `deployment/releases.log` is rotated away. What happens?**
+`GET /api/v1/releases` still returns `200` with `log_available: false`,
+`total: 0`, and `events: []`, while `current` is still populated from
+`containers/nginx/nginx.conf`. The portal shows an honest empty history instead
+of a 500 error.
+
 ## 11. Next milestone
 
-M5 remaining operational modules: Registry, Deployment, Release, Rollback,
-Security, Backup, and Settings, followed by M6 integration/hardening (real
-actions with confirmations and RBAC coverage).
+M5 remaining operational modules: Security, Backup, and Settings, followed by
+M6 integration/hardening (real deploy/rollback actions with confirmations,
+RBAC coverage, and audit records).
