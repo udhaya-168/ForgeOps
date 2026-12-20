@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from . import __version__
+from .actions import ActionService
 from .config import Settings, get_settings
 from .db import Database
 from .repositories import UserRepository
@@ -27,6 +28,7 @@ from .routers import (
     monitoring,
     pipelines,
     registry,
+    release_actions,
     releases,
     security,
     settings as settings_router,
@@ -89,6 +91,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.login_throttle = LoginThrottle(
         settings.login_max_failures, settings.login_window_seconds
     )
+    app.state.action_service = ActionService(settings)
 
     app.add_middleware(
         CORSMiddleware,
@@ -131,6 +134,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(containers.router)
     app.include_router(registry.router)
     app.include_router(releases.router)
+    app.include_router(release_actions.router)
     app.include_router(security.router)
     app.include_router(backup.router)
     app.include_router(settings_router.router)

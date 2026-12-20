@@ -134,7 +134,7 @@ See [AGENTS.md](AGENTS.md) for the full working rules and
 
 ### Getting started
 
-Current milestone: Phase 02.3 — Read-only security, backup, and settings visibility.
+Current milestone: Phase 03.1 — Guarded deploy and rollback actions.
 
 ### Local access
 
@@ -206,5 +206,8 @@ Release Management, and Rollback views sourced from the blue-green release log
 and Nginx upstream configuration. Phase 02.3 adds read-only Security Center
 (scan gate metadata), Backup & Recovery (local backup run inventory), and
 Settings (non-secret runtime configuration and theme selection), completing all
-18 portal module pages. K12 final documentation and interview prep is in
-progress.
+18 portal module pages. Phase 03.1 adds guarded deploy and rollback endpoints
+and portal confirmation controls with developer/admin RBAC, strict
+confirmation, single-flight locking, safe result handling, and audit records;
+actions are disabled by default and in the Compose runtime. K12 final
+documentation and interview prep is in progress.

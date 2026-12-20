@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import { App } from '../App';
@@ -44,12 +44,107 @@ const HISTORY = {
   events: [ROLLBACK_EVENT, DEPLOY_EVENT],
 };
 
-function jsonResponse(body: unknown): Response {
+const EMPTY_HISTORY = {
+  current: {
+    available: false,
+    serving_upstream: null,
+    serving_port: null,
+    standby_upstream: null,
+    standby_port: null,
+  },
+  log_available: false,
+  total: 0,
+  events: [],
+};
+
+const VIEWER_STATUS = {
+  enabled: true,
+  busy: false,
+  role: 'viewer',
+  deploy_script_available: true,
+  rollback_script_available: true,
+  can_deploy: false,
+  can_rollback: false,
+};
+
+const DEVELOPER_STATUS = {
+  enabled: true,
+  busy: false,
+  role: 'developer',
+  deploy_script_available: true,
+  rollback_script_available: true,
+  can_deploy: true,
+  can_rollback: true,
+};
+
+const DISABLED_STATUS = {
+  enabled: false,
+  busy: false,
+  role: 'developer',
+  deploy_script_available: true,
+  rollback_script_available: true,
+  can_deploy: false,
+  can_rollback: false,
+};
+
+const ACTION_SUCCESS = {
+  action: 'deploy',
+  outcome: 'success',
+  exit_code: 0,
+  duration_ms: 42,
+  target: 'v1.2.3',
+  detail: 'Deploy script completed',
+};
+
+const ROLLBACK_SUCCESS = {
+  action: 'rollback',
+  outcome: 'success',
+  exit_code: 0,
+  duration_ms: 12,
+  target: 'standby',
+  detail: 'Rollback script completed',
+};
+
+function jsonResponse(body: unknown, status = 200): Response {
   return {
-    ok: true,
-    status: 200,
+    ok: status >= 200 && status < 300,
+    status,
     json: async () => body,
   } as Response;
+}
+
+type MockOptions = {
+  history?: unknown;
+  status?: unknown;
+  deploy?: () => Response;
+  rollback?: () => Response;
+};
+
+function mockApi({
+  history = HISTORY,
+  status = VIEWER_STATUS,
+  deploy,
+  rollback,
+}: MockOptions = {}) {
+  return vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      if (url === '/api/v1/releases' && method === 'GET') {
+        return jsonResponse(history);
+      }
+      if (url === '/api/v1/releases/actions' && method === 'GET') {
+        return jsonResponse(status);
+      }
+      if (url === '/api/v1/releases/deploy' && method === 'POST') {
+        return deploy ? deploy() : jsonResponse(ACTION_SUCCESS);
+      }
+      if (url === '/api/v1/releases/rollback' && method === 'POST') {
+        return rollback ? rollback() : jsonResponse(ROLLBACK_SUCCESS);
+      }
+      throw new Error(`Unexpected request: ${method} ${url}`);
+    });
 }
 
 function renderPath(path: string) {
@@ -63,15 +158,20 @@ function renderPath(path: string) {
   );
 }
 
+function postCalls(fetchMock: ReturnType<typeof mockApi>, url: string) {
+  return fetchMock.mock.calls.filter(
+    ([input, init]) =>
+      String(input) === url && (init?.method ?? 'GET') === 'POST',
+  );
+}
+
 beforeEach(() => {
   localStorage.clear();
   vi.restoreAllMocks();
 });
 
 test('renders deployments with current routing and deploy history', async () => {
-  const fetchMock = vi
-    .spyOn(globalThis, 'fetch')
-    .mockResolvedValue(jsonResponse(HISTORY));
+  const fetchMock = mockApi();
 
   renderPath('/deployments');
 
@@ -88,11 +188,12 @@ test('renders deployments with current routing and deploy history', async () => 
   expect(
     screen.queryByText('restored previous backend'),
   ).not.toBeInTheDocument();
+  expect(screen.getByText(/Developer or admin role is required/)).toBeInTheDocument();
   expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/releases');
 });
 
 test('renders release history with both deploy and rollback events', async () => {
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(HISTORY));
+  mockApi();
 
   renderPath('/releases');
 
@@ -109,7 +210,7 @@ test('renders release history with both deploy and rollback events', async () =>
 });
 
 test('renders rollback history and the standby backend', async () => {
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(HISTORY));
+  mockApi();
 
   renderPath('/rollback');
 
@@ -122,23 +223,190 @@ test('renders rollback history and the standby backend', async () => {
 });
 
 test('shows an empty release state when no history is recorded', async () => {
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-    jsonResponse({
-      current: {
-        available: false,
-        serving_upstream: null,
-        serving_port: null,
-        standby_upstream: null,
-        standby_port: null,
-      },
-      log_available: false,
-      total: 0,
-      events: [],
-    }),
-  );
+  mockApi({ history: EMPTY_HISTORY });
 
   renderPath('/releases');
 
   expect(await screen.findByText('No release events')).toBeInTheDocument();
   expect(screen.getByText('log missing')).toBeInTheDocument();
+});
+
+test('hides guarded deploy control for viewers and explains why', async () => {
+  mockApi({ status: VIEWER_STATUS });
+
+  renderPath('/deployments');
+
+  expect(await screen.findByText(/Developer or admin role is required/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Deploy' })).not.toBeInTheDocument();
+});
+
+test('explains when guarded actions are disabled in this runtime', async () => {
+  mockApi({ status: DISABLED_STATUS });
+
+  renderPath('/deployments');
+
+  expect(
+    await screen.findByText(/Guarded release actions are disabled/),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Deploy' })).not.toBeInTheDocument();
+});
+
+test('deploys a version only after explicit confirmation', async () => {
+  const fetchMock = mockApi({ status: DEVELOPER_STATUS });
+
+  renderPath('/deployments');
+
+  const deployButton = await screen.findByRole('button', { name: 'Deploy' });
+  fireEvent.click(deployButton);
+
+  const dialog = screen.getByRole('dialog');
+  const confirmButton = within(dialog).getByRole('button', { name: 'Deploy' });
+  expect(confirmButton).toBeDisabled();
+
+  fireEvent.change(within(dialog).getByLabelText('Image version (optional)'), {
+    target: { value: 'v1.2.3' },
+  });
+  fireEvent.click(
+    within(dialog).getByRole('checkbox', {
+      name: 'I understand this builds and promotes a new API image.',
+    }),
+  );
+  expect(confirmButton).toBeEnabled();
+  fireEvent.click(confirmButton);
+
+  expect(
+    await screen.findByText('Deployment succeeded: Deploy script completed'),
+  ).toBeInTheDocument();
+  const calls = postCalls(fetchMock, '/api/v1/releases/deploy');
+  expect(calls).toHaveLength(1);
+  expect(JSON.parse(calls[0][1]?.body as string)).toEqual({
+    confirm: true,
+    version: 'v1.2.3',
+  });
+  await waitFor(() => {
+    const historyCalls = fetchMock.mock.calls.filter(
+      ([input]) => String(input) === '/api/v1/releases',
+    );
+    expect(historyCalls.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+test('keeps confirmation disabled for an invalid image version', async () => {
+  mockApi({ status: DEVELOPER_STATUS });
+
+  renderPath('/deployments');
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Deploy' }));
+  const dialog = screen.getByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Image version (optional)'), {
+    target: { value: 'bad version' },
+  });
+  fireEvent.click(
+    within(dialog).getByRole('checkbox', {
+      name: 'I understand this builds and promotes a new API image.',
+    }),
+  );
+
+  expect(within(dialog).getByRole('button', { name: 'Deploy' })).toBeDisabled();
+  expect(
+    within(dialog).getByText(/start with a letter or digit/),
+  ).toBeInTheDocument();
+});
+
+test('shows a failed deploy outcome and reloads history', async () => {
+  const fetchMock = mockApi({
+    status: DEVELOPER_STATUS,
+    deploy: () =>
+      jsonResponse({
+        ...ACTION_SUCCESS,
+        outcome: 'failure',
+        exit_code: 1,
+        detail: 'Deploy script failed with exit code 1',
+      }),
+  });
+
+  renderPath('/deployments');
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Deploy' }));
+  const dialog = screen.getByRole('dialog');
+  fireEvent.click(
+    within(dialog).getByRole('checkbox', {
+      name: 'I understand this builds and promotes a new API image.',
+    }),
+  );
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Deploy' }));
+
+  expect(
+    await screen.findByText(
+      'Deployment failed: Deploy script failed with exit code 1',
+    ),
+  ).toBeInTheDocument();
+  expect(
+    JSON.parse(postCalls(fetchMock, '/api/v1/releases/deploy')[0][1]?.body as string),
+  ).toEqual({ confirm: true });
+});
+
+test('keeps the deploy dialog open when the API rejects the action', async () => {
+  mockApi({
+    status: DEVELOPER_STATUS,
+    deploy: () =>
+      jsonResponse({ detail: 'Another release action is already in progress' }, 409),
+  });
+
+  renderPath('/deployments');
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Deploy' }));
+  const dialog = screen.getByRole('dialog');
+  fireEvent.click(
+    within(dialog).getByRole('checkbox', {
+      name: 'I understand this builds and promotes a new API image.',
+    }),
+  );
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Deploy' }));
+
+  expect(
+    await within(dialog).findByText(
+      'Another release action is already in progress',
+    ),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+});
+
+test('rolls back only after explicit confirmation', async () => {
+  const fetchMock = mockApi({ status: DEVELOPER_STATUS });
+
+  renderPath('/rollback');
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Rollback' }));
+  const dialog = screen.getByRole('dialog');
+  const confirmButton = within(dialog).getByRole('button', { name: 'Rollback' });
+  expect(confirmButton).toBeDisabled();
+
+  fireEvent.click(
+    within(dialog).getByRole('checkbox', {
+      name: 'I understand this switches live traffic to the standby backend.',
+    }),
+  );
+  expect(confirmButton).toBeEnabled();
+  fireEvent.click(confirmButton);
+
+  expect(
+    await screen.findByText('Rollback succeeded: Rollback script completed'),
+  ).toBeInTheDocument();
+  const calls = postCalls(fetchMock, '/api/v1/releases/rollback');
+  expect(calls).toHaveLength(1);
+  expect(JSON.parse(calls[0][1]?.body as string)).toEqual({ confirm: true });
+});
+
+test('hides rollback control for viewers', async () => {
+  mockApi({ status: VIEWER_STATUS });
+
+  renderPath('/rollback');
+
+  expect(
+    await screen.findByText(/Developer or admin role is required/),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Rollback' }),
+  ).not.toBeInTheDocument();
 });

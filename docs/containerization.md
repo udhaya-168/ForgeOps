@@ -85,7 +85,12 @@ Runtime details:
   `../backups` read-only at `/app/deployment`, `/app/containers/nginx`,
   `/app/security`, and `/app/backups` so the read-only release, registry
   visibility, security metadata, backup inventory, and settings pages can read
-  their configured inputs without write access.
+  their configured inputs without write access. Guarded deploy/rollback actions
+  stay disabled in Compose (`FORGEOPS_ACTIONS_ENABLED=false`) because those
+  scripts need host-side write access to the Nginx config and release log plus
+  the Podman CLI. They can be enabled when the Platform API runs on the host
+  beside `scripts/` and rootless Podman. Nginx's `/api/` proxy timeout is 330s
+  to cover synchronous action execution.
 - **Portal:** the production bundle is built inside the image; Nginx serves it
   from `/usr/share/nginx/html` with `try_files ... /index.html`. Existing Task
   API routes remain proxied to `api_green`/`api_blue`, so
@@ -132,6 +137,15 @@ and existing task rows are preserved.
 | Podman socket access | Container UID 1000 listed 14 ForgeOps containers; Podman probe `up` (3.4.4) |
 | Resource snapshot | Core stack ~118 MB combined (API 23 MB, Nginx 13 MB, Platform API 56 MB, Postgres 26 MB) |
 | Shutdown | Four core containers stopped cleanly; ports 5432/3000/8090/8080 closed |
+
+### Phase 03.1 verification (2026-12-20)
+
+- `podman-compose -f compose.yml config` validated; `FORGEOPS_ACTIONS_ENABLED`
+  renders as `'false'`.
+- `nginx -t` inside the existing portal image with the updated config reported
+  syntax OK.
+- No containers were left running; guarded deploy/rollback scripts were not
+  executed live.
 
 ## Practical commands
 
@@ -181,6 +195,7 @@ Or use the helper:
 | `address already in use` | Another process or stale container owns a port | `ss -tulpen` and `podman ps -a`; recreate stopped ForgeOps containers |
 | `HEALTHCHECK ... ignored` warning | Podman OCI image format | Compose-level healthchecks still apply |
 | CNI firewall version warning | Podman 3.4 plugin mismatch | Harmless with host networking |
+| Deploy/Rollback controls absent or API returns `503` | Guarded actions disabled (`FORGEOPS_ACTIONS_ENABLED=false`, default and Compose setting) or scripts missing/non-executable; run the Platform API on the host with actions enabled |
 
 ## Interview preparation
 

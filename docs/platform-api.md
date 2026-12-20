@@ -1,9 +1,9 @@
 # Platform API
 
-Status: **Phase 02.3 security, backup and settings visibility applied** (2026-12-20).
+Status: **Phase 03.1 guarded deploy/rollback actions applied** (2026-12-20).
 Earlier sections below describe the original Milestone 2 build; the endpoint
 matrix and verified behaviour are expanded in later phases. Current automated
-checks: 113 platform API tests passed on SQLite plus 1 optional PostgreSQL
+checks: 134 platform API tests passed on SQLite plus 1 optional PostgreSQL
 integration test (skipped unless `FORGEOPS_TEST_DATABASE_URL` is set).
 
 ## 1. Purpose
@@ -21,7 +21,9 @@ entry point. It:
 - serves read-only local Podman image inventory and blue-green release/rollback
   history from `deployment/releases.log` and Nginx upstream configuration,
 - exposes read-only security scan metadata, local backup run inventory, and
-  non-secret runtime settings.
+  non-secret runtime settings,
+- executes guarded deploy/rollback actions when explicitly enabled, with RBAC,
+  strict confirmation, a single-flight lock, and audit records.
 
 The browser never receives Gitea or Jenkins credentials: only the API talks to
 them, server-side.
@@ -122,13 +124,48 @@ A broken upstream can never raise through the API and break the dashboard.
 - All three endpoints are read-only and require the `viewer` role. No scan
   execution, backup restore, or settings mutation is exposed.
 
+### Guarded release actions (Phase 03.1)
+
+- `GET /api/v1/releases/actions` (viewer+) reports `enabled`, `busy`, the
+  caller's `role`, script availability flags, and whether `can_deploy` /
+  `can_rollback` are currently true. It never executes scripts.
+- `POST /api/v1/releases/deploy` and `POST /api/v1/releases/rollback` require
+  `developer` or `admin`. Both require a strict boolean `{"confirm": true}`;
+  missing, false, or non-boolean confirmation returns `422`. Deploy accepts an
+  optional `version` (1–64 characters matching `^[A-Za-z0-9][A-Za-z0-9._-]*$`;
+  blank becomes automatic `ci-<timestamp>`).
+- Actions are disabled by default (`FORGEOPS_ACTIONS_ENABLED=false`) and return
+  `503` until enabled. The Compose runtime keeps them disabled because its
+  repository mounts are read-only and the container has no host Podman CLI or
+  scripts runtime. Enable on a host-run Platform API beside `scripts/` and
+  rootless Podman, with the same environment needed by the scripts (for example
+  `POSTGRES_PASSWORD`).
+- Execution uses configured `FORGEOPS_DEPLOY_SCRIPT_PATH` /
+  `FORGEOPS_ROLLBACK_SCRIPT_PATH` (never request input) as an argv list with
+  `shell=False` and a timeout of `FORGEOPS_ACTION_TIMEOUT_SECONDS` (default
+  `300`, range 1–3600). A single-flight lock rejects overlapping actions with
+  `409`; unexpected runner exceptions become a safe failure result. Script
+  stdout/stderr go to `/dev/null` and are never returned, audited, or logged.
+  The child environment strips `FORGEOPS_*` variables so API JWT/admin secrets
+  do not reach scripts, while keeping script inputs such as `POSTGRES_*`.
+- Responses contain only `action`, `outcome` (`success`/`failure`), `exit_code`,
+  `duration_ms`, `target`, and a fixed safe `detail` such as `Deploy script
+  completed` or `Deploy script timed out after 300 seconds`. Each executed
+  attempt writes audit action `release.deploy` (target `version` or `auto`) or
+  `release.rollback` (target `standby`) with actor, outcome, safe detail, and
+  client address.
+- The portal shows deploy/rollback buttons only when `/releases/actions`
+  permits them, requires checkbox confirmation in a modal (plus client-side
+  version validation for deploy), displays success/failure/API error notices,
+  and reloads release history afterward. `/releases` remains read-only.
+
 ## 3. Authentication and RBAC
 
 | Role | Rank | Can do |
 |---|---|---|
-| `viewer` | 1 | Read health, current user |
-| `developer` | 2 | Viewer actions plus future deploy/build actions |
-| `admin` | 3 | Everything, including users and audit |
+| `viewer` | 1 | Read health, current user, and read-only views |
+| `developer` | 2 | Viewer actions plus guarded deploy/rollback actions when enabled |
+| `admin` | 3 | Everything, including users, audit, and guarded deploy/rollback |
 
 - Passwords are hashed with **PBKDF2-HMAC-SHA256**, a random 16-byte salt and
   600,000 iterations. The iteration count is stored in the hash so it can be
@@ -179,6 +216,9 @@ not invalidate an already-issued token.
 | GET | `/api/v1/health/{service}` | viewer+ | One probe |
 | GET | `/api/v1/registry/images` | viewer+ | Local Podman image inventory |
 | GET | `/api/v1/releases` | viewer+ | Release/rollback history and current routing (`limit`) |
+| GET | `/api/v1/releases/actions` | viewer+ | Guarded action availability for the current caller |
+| POST | `/api/v1/releases/deploy` | developer+ | Guarded blue-green deploy (strict confirmation, optional `version`) |
+| POST | `/api/v1/releases/rollback` | developer+ | Guarded rollback (strict confirmation) |
 | GET | `/api/v1/security/status` | viewer+ | Gitleaks config counts and report metadata |
 | GET | `/api/v1/backup/runs` | viewer+ | Local backup inventory (`limit`) |
 | GET | `/api/v1/settings` | viewer+ | Non-secret runtime configuration |
@@ -199,6 +239,7 @@ Interactive docs: <http://127.0.0.1:8090/docs>.
 | `app/security.py` | PBKDF2 hashing, JWT encode/decode, login throttle |
 | `app/db.py` | Database abstraction (PostgreSQL/SQLite) and migration runner |
 | `app/repositories.py` | User and audit repositories (SQL and transactions) |
+| `app/actions.py` | Guarded deploy/rollback runner, safe script execution, and single-flight lock |
 | `app/migrate.py` | Explicit migration CLI (`python -m app.migrate`) |
 | `migrations/` | Versioned dialect-specific SQL migrations |
 | `Containerfile` | Non-root runtime image (Python 3.12 + pinned dependencies) |
@@ -207,8 +248,8 @@ Interactive docs: <http://127.0.0.1:8090/docs>.
 | `app/deps.py` | Request settings, DB connection, bearer auth, role checks |
 | `app/models.py` | Pydantic request/response models |
 | `app/adapters/` | One adapter per upstream plus the base class |
-| `app/routers/` | Auth, health, users, audit, registry, releases, security, backup, settings, and upstream read routers |
-| `tests/` | 113 SQLite tests plus 1 optional PostgreSQL integration test |
+| `app/routers/` | Auth, health, users, audit, registry, releases, release actions, security, backup, settings, and upstream read routers |
+| `tests/` | 134 SQLite tests plus 1 optional PostgreSQL integration test |
 
 ## 6. Configuration
 
@@ -236,6 +277,11 @@ Everything else has a loopback-friendly default. Notable variables:
 | `FORGEOPS_NGINX_CONFIG_PATH` | `containers/nginx/nginx.conf` | Read-only Nginx config for `api_green`/`api_blue` ports; in Compose `/app/containers/nginx/nginx.conf` |
 | `FORGEOPS_SECURITY_DIR` | `security` | Read-only scan config/reports directory; in Compose `/app/security` |
 | `FORGEOPS_BACKUP_ROOT` | `backups` | Read-only backup inventory root; in Compose `/app/backups` |
+| `FORGEOPS_ACTIONS_ENABLED` | `false` | Enables guarded deploy/rollback endpoints; keep `false` in Compose |
+| `FORGEOPS_DEPLOY_SCRIPT_PATH` | `scripts/deploy.sh` | Host-side deploy script executed without a shell |
+| `FORGEOPS_ROLLBACK_SCRIPT_PATH` | `scripts/rollback.sh` | Host-side rollback script executed without a shell |
+| `FORGEOPS_ACTION_WORKDIR` | repository root | Working directory for script execution |
+| `FORGEOPS_ACTION_TIMEOUT_SECONDS` | `300` | Script timeout in seconds (`1–3600`) |
 
 `FORGEOPS_DATABASE_URL` may embed a password. Keep it in a git-ignored `.env`
 (mode `600`) or environment variable; the API logs only the database dialect,
@@ -256,7 +302,7 @@ python3 -m venv .venv
 cp .env.example .env            # set the secrets above, then: chmod 600 .env
 
 .venv/bin/python -m app.migrate # optional: startup also applies migrations
-.venv/bin/pytest                # 113 passed; PostgreSQL integration test skipped by default
+.venv/bin/pytest                # 134 passed; PostgreSQL integration test skipped by default
 ```
 
 Start and inspect the local API from the repository root:
@@ -303,6 +349,21 @@ curl -s http://127.0.0.1:8090/api/v1/health \
 ```
 
 ## 8. Verified behaviour
+
+### Phase 03.1 verification (2026-12-20)
+
+| Check | Result |
+|---|---|
+| Platform API tests | 134 passed, 1 optional PostgreSQL integration test skipped |
+| Web tests and build | 54 passed across 16 test files; `tsc --noEmit && vite build` passed |
+| Action status | `GET /api/v1/releases/actions` requires auth (`401`), reports role/script/availability flags without executing scripts; disabled by default and in Compose |
+| Deploy/rollback guards | Viewer gets `403`; missing/false/non-boolean `confirm` and invalid deploy versions get `422`; disabled runtime gets `503`; lock contention gets `409`; runners are not called on rejected guards |
+| Execution and audit | Developer success/failure returns safe `outcome`, `exit_code`, `duration_ms`, `target`, and fixed `detail`; audit records `release.deploy` / `release.rollback` with actor, target, outcome, detail, and client IP; runner exceptions become generic failures without leaking exception text |
+| Script runner | Tests with executable stub scripts verify version argument delivery, exit-code handling, missing/non-executable scripts, timeout, and that raw stdout/stderr markers never appear in results |
+| Portal | `/deployments` and `/rollback` show controls only for permitted developer/admin callers with enabled actions and available scripts; confirmation checkbox required; invalid deploy version blocks submission; success/failure/API errors render and history reloads; viewer/disabled statuses show explanatory notices |
+| Container config | `podman-compose config` validated with `FORGEOPS_ACTIONS_ENABLED=false`; portal `nginx -t` passed with the 330s `/api/` proxy timeout |
+| Secret scan | Gitleaks repository scan reported no leaks |
+| Live actions | Not executed against the stopped stack; script execution was verified with stub scripts and a fake runner |
 
 ### Phase 02.3 verification (2026-12-20)
 
@@ -409,6 +470,12 @@ curl -s http://127.0.0.1:8090/api/v1/health \
 | Backup page shows no runs | No `YYYYMMDDTHHMMSS` directories under the backup root, or manifests are unreadable; check `scripts/backup.sh` output |
 | `503` from `/api/v1/backup/runs` | Configured backup root is not a directory or cannot be read |
 | Integration URL missing query/userinfo | Expected: `/api/v1/settings` intentionally strips URL userinfo, query strings, and fragments so credentials never reach the browser |
+| `503` from deploy/rollback with `Guarded release actions are disabled` | `FORGEOPS_ACTIONS_ENABLED` is false (default and Compose). Enable it only on a host-run Platform API that can execute `scripts/` and reach rootless Podman |
+| `403` on deploy/rollback | Caller is a `viewer`; developer or admin role is required |
+| `409` on deploy/rollback | Another release action holds the single-flight lock; wait for it to finish and check `deployment/releases.log` |
+| `422` on deploy/rollback | Send strict JSON boolean `{"confirm": true}`; deploy `version` must be 1–64 letters/digits/`.`/`_`/`-` starting alphanumeric |
+| Deploy/rollback returns `failure` with exit code or timeout | Inspect `deployment/releases.log` and API logs; raw script output is intentionally not returned. Ensure `POSTGRES_PASSWORD` and other script inputs are set in the API process environment |
+| Deploy/Rollback buttons missing | `/api/v1/releases/actions` reports disabled runtime, viewer role, running action, or missing/non-executable script; check the notice text and permissions on `scripts/*.sh` |
 
 Logs: `/tmp/opencode/forgeops-platform-api.log`.
 
@@ -510,7 +577,41 @@ or `SHA256SUMS`; `GET /api/v1/backup/runs` marks it `partial` so the operator
 can see it needs inspection rather than assuming it is restorable. The portal
 never executes restore actions.
 
+**Beginner — Why require both RBAC and explicit confirmation for deploy/rollback?**
+RBAC answers "may this user act at all"; confirmation answers "did they intend
+this specific action right now." A developer with a stale tab or a script that
+posts blindly should not promote an image accidentally. The API requires a
+strict boolean `true`, and the portal adds a checkbox before enabling the final
+button.
+
+**Intermediate — Why invoke scripts as an argv list instead of a shell string?**
+The deploy version becomes part of a command. Building a shell string would
+invite command injection; passing `[script, version]` with `shell=False` makes
+metacharacters literal. The version regex and length limit are defense in
+depth, and script paths come from server settings rather than requests.
+
+**Advanced — Why add a single-flight lock and a timeout?**
+Two simultaneous deploys or a deploy racing a rollback would both edit
+`containers/nginx/nginx.conf` and could leave routing inconsistent. A
+non-blocking lock rejects the second action with `409`. The timeout stops a
+hung build or health-check from holding the lock forever, records a failure,
+and always releases the lock in `finally`.
+
+**Scenario — A deploy script fails and prints an internal error. What does the API return?**
+The runner sends script stdout/stderr to `/dev/null` and excludes
+`FORGEOPS_*` API secrets from the child environment. The API returns a fixed
+safe detail such as `Deploy script failed with exit code 1`; operators diagnose
+from `deployment/releases.log` and service logs. This prevents accidental
+credential or internal-path leakage to the browser.
+
+**Intermediate — Why are guarded actions disabled in the Compose runtime?**
+The Platform API container runs with read-only repository mounts and has no
+host Podman CLI or scripts runtime. Keeping actions off enforces least
+privilege by default. They can be enabled on a host-run API with access to
+`scripts/` and rootless Podman, or behind a future dedicated runner component.
+
 ## 11. Next milestone
 
-M6 integration and hardening: guarded deploy/rollback actions with confirmations
-and audit records, expanded RBAC coverage, and remaining portal polish.
+M7 portal polish and final hardening: responsive checks across both themes,
+an approved live smoke test of guarded actions when the stack is next started,
+and final documentation cleanup.

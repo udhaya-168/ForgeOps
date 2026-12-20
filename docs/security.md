@@ -178,6 +178,41 @@ which `App` handles by redirecting to `/login`.
   metadata parsed successfully, and the Gitleaks repository scan reported no
   leaks.
 
+## Phase 03.1 — Guarded deploy and rollback actions
+
+- The only mutating release endpoints are `POST /api/v1/releases/deploy` and
+  `POST /api/v1/releases/rollback`. They require `developer` or `admin`;
+  `viewer` tokens receive `403`. Both are disabled by default
+  (`FORGEOPS_ACTIONS_ENABLED=false`) and Compose keeps them disabled because
+  the Platform API container has read-only repository mounts and no host Podman
+  CLI/scripts runtime.
+- Requests must send a strict boolean `{"confirm": true}`. Deploy accepts an
+  optional version validated against `^[A-Za-z0-9][A-Za-z0-9._-]*$` (max 64)
+  and passed as a single argv element; no request value is interpolated into a
+  shell. Script paths come from settings, not the request.
+- Scripts run via `subprocess.run([...], shell=False)` with a bounded timeout
+  (`FORGEOPS_ACTION_TIMEOUT_SECONDS`, default 300s), a single-flight lock, and
+  inherited environment only. Script stdout/stderr go to `/dev/null` and are
+  never returned, audited, or logged; responses and audit details contain only
+  fixed, purpose-built outcome messages and an exit code. The child environment
+  strips `FORGEOPS_*` API secrets while preserving script inputs such as
+  `POSTGRES_*`. Unexpected exceptions become a generic failure.
+- Every executed action records `release.deploy` or `release.rollback` in
+  `audit_events` with actor, target (`version`, `auto`, or `standby`), outcome,
+  safe detail, and client address. Missing confirmation, RBAC denials,
+  disabled runtime (`503`), or a busy lock (`409`) do not run scripts.
+- `GET /api/v1/releases/actions` exposes only enabled/busy flags, the caller's
+  role, script availability, and whether deploy/rollback are currently allowed.
+- Phase 03.1 verification (2026-12-20): Platform API 134 passed with 1 optional
+  PostgreSQL test skipped, web 54 passed, production Vite build succeeded,
+  Compose config validated with actions disabled, portal `nginx -t` passed,
+  and the Gitleaks repository scan reported no leaks. Tests cover RBAC,
+  strict confirmation, version validation, audit success/failure, timeout,
+  lock contention, disabled actions, safe exception handling, and output
+  non-disclosure. Live deploy/rollback scripts were not executed because the
+  stack remains stopped; execution was verified with stub scripts and a fake
+  runner.
+
 ## Policies
 
 - **Secrets:** zero findings. Gitleaks uses its default rules plus a canary

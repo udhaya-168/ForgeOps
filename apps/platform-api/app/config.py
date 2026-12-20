@@ -10,6 +10,7 @@ import os
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -82,6 +83,14 @@ class Settings(BaseSettings):
     # Local security scan metadata and backup inventory (read-only)
     security_dir: Path = BASE_DIR.parent.parent / "security"
     backup_root: Path = BASE_DIR.parent.parent / "backups"
+
+    # Guarded release actions. Disabled by default; intended for a host-run API
+    # with access to the repository scripts and rootless Podman.
+    actions_enabled: bool = False
+    deploy_script_path: Path = BASE_DIR.parent.parent / "scripts" / "deploy.sh"
+    rollback_script_path: Path = BASE_DIR.parent.parent / "scripts" / "rollback.sh"
+    action_workdir: Path = BASE_DIR.parent.parent
+    action_timeout_seconds: int = Field(default=300, ge=1, le=3600)
 
     @property
     def cors_origin_list(self) -> list[str]:

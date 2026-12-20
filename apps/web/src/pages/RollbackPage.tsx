@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DataTable, type Column } from '../components/ui/DataTable';
+import { Modal } from '../components/ui/Modal';
 import { PageHeader } from '../components/ui/PageHeader';
 import { Button, Card, StatusBadge } from '../components/ui/primitives';
-import { apiGet, type ApiError } from '../lib/api';
+import { apiGet, apiPost, type ApiError } from '../lib/api';
 import {
+  actionUnavailableReason,
   currentBackendLabel,
   formatReleaseTime,
+  type ReleaseActionResponse,
+  type ReleaseActionStatus,
   type ReleaseEvent,
   type ReleaseHistory,
 } from '../lib/releases';
@@ -48,15 +52,27 @@ const rollbackColumns: Column<ReleaseEvent>[] = [
 export function RollbackPage() {
   const navigate = useNavigate();
   const [history, setHistory] = useState<ReleaseHistory | null>(null);
+  const [actionStatus, setActionStatus] = useState<ReleaseActionStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const [rollbackOpen, setRollbackOpen] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
+  const [rollingBack, setRollingBack] = useState(false);
+  const [rollbackError, setRollbackError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiGet<ReleaseHistory>('/api/v1/releases');
-      setHistory(data);
+      const [historyData, statusData] = await Promise.all([
+        apiGet<ReleaseHistory>('/api/v1/releases'),
+        apiGet<ReleaseActionStatus>('/api/v1/releases/actions'),
+      ]);
+      setHistory(historyData);
+      setActionStatus(statusData);
     } catch (e) {
       const err = e as ApiError;
       if (err.status === 401) {
@@ -73,21 +89,90 @@ export function RollbackPage() {
     void load();
   }, [load]);
 
+  const openRollback = () => {
+    setConfirmed(false);
+    setRollbackError(null);
+    setRollbackOpen(true);
+  };
+
+  const closeRollback = () => {
+    if (rollingBack) return;
+    setRollbackOpen(false);
+    setRollbackError(null);
+  };
+
+  const submitRollback = async () => {
+    if (rollingBack || !confirmed) return;
+    setRollingBack(true);
+    setRollbackError(null);
+    setActionError(null);
+    setNotice(null);
+    try {
+      const result = await apiPost<ReleaseActionResponse>(
+        '/api/v1/releases/rollback',
+        { confirm: true },
+      );
+      if (result.outcome === 'success') {
+        setNotice(`Rollback succeeded: ${result.detail}`);
+      } else {
+        setActionError(`Rollback failed: ${result.detail}`);
+      }
+      setRollbackOpen(false);
+      setConfirmed(false);
+      await load();
+    } catch (e) {
+      const err = e as ApiError;
+      if (err.status === 401) {
+        navigate('/login', { replace: true });
+        return;
+      }
+      setRollbackError(err.message || 'Rollback request failed');
+    } finally {
+      setRollingBack(false);
+    }
+  };
+
   const rollbacks =
     history?.events.filter((event) => event.kind === 'rollback') ?? [];
   const current = history?.current;
+  const unavailableReason = actionStatus
+    ? actionUnavailableReason(actionStatus, 'rollback')
+    : null;
 
   return (
     <div className="page">
       <PageHeader
         title="Rollback"
-        description="Rollback history and the current standby backend (read-only)."
+        description="Rollback history, current standby backend, and guarded rollback action."
         actions={
-          <Button variant="secondary" onClick={() => void load()}>
-            Refresh
-          </Button>
+          <>
+            <Button variant="secondary" onClick={() => void load()}>
+              Refresh
+            </Button>
+            {actionStatus?.can_rollback && (
+              <Button variant="primary" onClick={openRollback}>
+                Rollback
+              </Button>
+            )}
+          </>
         }
       />
+
+      {notice && (
+        <div className="notice notice-success" role="status">
+          {notice}
+        </div>
+      )}
+      {actionError && (
+        <div className="notice notice-error" role="alert">
+          {actionError}
+        </div>
+      )}
+      {unavailableReason && (
+        <div className="notice" role="status">
+          {unavailableReason}
+        </div>
+      )}
 
       <div className="summary-grid">
         <div className="summary-card">
@@ -119,7 +204,7 @@ export function RollbackPage() {
 
       <Card
         title="Rollback history"
-        subtitle="Source: deployment/releases.log (newest first). Execution remains manual via scripts/rollback.sh until guarded controls are added."
+        subtitle="Source: deployment/releases.log (newest first)."
       >
         <DataTable
           columns={rollbackColumns}
@@ -134,6 +219,47 @@ export function RollbackPage() {
           emptyDescription="No rollback events have been written to deployment/releases.log yet."
         />
       </Card>
+
+      <Modal
+        open={rollbackOpen}
+        title="Roll back deployment"
+        onClose={closeRollback}
+        footer={
+          <>
+            <Button variant="ghost" onClick={closeRollback} disabled={rollingBack}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => void submitRollback()}
+              disabled={rollingBack || !confirmed}
+            >
+              {rollingBack ? 'Rolling back…' : 'Rollback'}
+            </Button>
+          </>
+        }
+      >
+        <div>
+          {rollbackError && (
+            <div className="form-error" role="alert">
+              {rollbackError}
+            </div>
+          )}
+          <p className="muted">
+            Swap Nginx traffic back to the standby backend, verify the service,
+            and remove the candidate container.
+          </p>
+          <label className="form-check">
+            <input
+              type="checkbox"
+              checked={confirmed}
+              onChange={(event) => setConfirmed(event.target.checked)}
+              disabled={rollingBack}
+            />
+            I understand this switches live traffic to the standby backend.
+          </label>
+        </div>
+      </Modal>
     </div>
   );
 }
