@@ -13,6 +13,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
 cp .env.example .env          # then set FORGEOPS_JWT_SECRET and FORGEOPS_ADMIN_PASSWORD
 .venv/bin/python -m app       # http://127.0.0.1:8090/docs
+# Then chmod 600 .env
 ```
 
 Or use the helper:
@@ -57,6 +58,7 @@ Tests use a temporary SQLite database, a 100k-iteration PBKDF2 cost and
 - Audit events record logins (success and failure) with actor and client IP.
 - The API binds to loopback only and sets `nosniff`, `DENY` framing,
   `no-referrer` and `no-store` headers.
-
-The JWT secret is generated ephemerally in development when unset; production
-must set `FORGEOPS_JWT_SECRET` (startup fails otherwise).
+- `FORGEOPS_JWT_SECRET` must be explicitly set to at least 32 random
+  characters; there is no ephemeral development fallback. Known placeholder
+  passwords and passwords shorter than 12 characters are rejected at startup.
+- Copy `.env.example` to `.env`, set strong values, and run `chmod 600 .env`.

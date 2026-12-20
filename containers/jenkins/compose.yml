@@ -21,8 +21,11 @@ services:
       JAVA_OPTS: -Djenkins.install.runSetupWizard=false
       XDG_RUNTIME_DIR: /run
       GITEA_ADMIN_USER: ${GITEA_ADMIN_USER:-forgeopsadmin}
-      GITEA_ADMIN_PASSWORD: ${GITEA_ADMIN_PASSWORD:-local-dev-password}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-locally}
+      GITEA_ADMIN_PASSWORD: ${GITEA_ADMIN_PASSWORD:?GITEA_ADMIN_PASSWORD is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      JENKINS_ADMIN_USER: ${JENKINS_ADMIN_USER:-admin}
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?JENKINS_ADMIN_PASSWORD is required}
+      JENKINS_WEBHOOK_TOKEN: ${JENKINS_WEBHOOK_TOKEN:?JENKINS_WEBHOOK_TOKEN is required}
     volumes:
       - /run/user/1000/podman/podman.sock:/run/podman/podman.sock
       - /tmp/opencode/forgeops-jenkins-home:/tmp/opencode/forgeops-jenkins-home

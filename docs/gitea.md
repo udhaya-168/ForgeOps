@@ -24,12 +24,16 @@ Remotes:
 
 ## Practical commands
 
+The setup script requires `GITEA_ADMIN_PASSWORD` in the environment; it has no
+built-in default. Export a strong value before running:
+
 ```bash
 cd containers/gitea
 podman-compose -f compose.yml up -d
 curl -fsS http://127.0.0.1:3001/api/healthz
 
 cd ../..
+: "${GITEA_ADMIN_PASSWORD:?set GITEA_ADMIN_PASSWORD first}"
 ./scripts/gitea-setup.sh
 git remote -v
 git ls-remote --heads gitea

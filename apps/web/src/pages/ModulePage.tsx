@@ -13,7 +13,7 @@ export function ModulePage({ title, description }: ModulePageProps) {
       <Card title="Module data">
         <EmptyState
           title="Not connected yet"
-          description="This module will display live data once the platform API is implemented (Milestone 2)."
+          description="This module's backend is not implemented yet."
         />
       </Card>
     </div>

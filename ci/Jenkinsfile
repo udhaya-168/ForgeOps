@@ -11,7 +11,7 @@ pipeline {
         GenericTrigger(
             genericVariables: [[key: 'giteaRef', value: '$.ref']],
             causeString: 'Triggered by Gitea push',
-            token: 'forgeops',
+            tokenCredentialId: 'forgeops-webhook-token',
             printContributedVariables: false,
             printPostContent: false
         )

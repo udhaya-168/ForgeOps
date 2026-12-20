@@ -5,7 +5,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMPOSE_DIR="${ROOT_DIR}/containers"
 
-export POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-change-me-locally}"
+: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"
+export POSTGRES_PASSWORD
 
 echo "==> Building images"
 cd "${COMPOSE_DIR}"

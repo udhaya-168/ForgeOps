@@ -23,6 +23,42 @@ Jenkins → Gitleaks (repo files) ──fail──> stop
 | `ci/Jenkinsfile` | `Secret scan` and `Image scan` stages before Deploy |
 | `security/reports/` | Generated JSON reports (gitignored) |
 
+## Phase 01.1 — Credential and session baseline
+
+No passwords or tokens are stored in tracked compose files, scripts,
+Jenkinsfiles, or frontend code. Local values come from environment variables or
+gitignored `.env` files with mode `600`.
+
+| Variable | Required | Rule |
+|---|---|---|
+| `FORGEOPS_JWT_SECRET` | yes | At least 32 random characters; no ephemeral fallback |
+| `FORGEOPS_ADMIN_PASSWORD` | on first start | At least 12 characters; defaults rejected |
+| `POSTGRES_PASSWORD` | yes | Required by compose stacks and helper scripts |
+| `GITEA_ADMIN_PASSWORD` | yes | Required by Gitea/Jenkins setup |
+| `GRAFANA_ADMIN_PASSWORD` | yes | Required by the monitoring stack |
+| `JENKINS_ADMIN_USER` / `JENKINS_ADMIN_PASSWORD` | yes | Initial Jenkins login; anonymous access disabled |
+| `JENKINS_WEBHOOK_TOKEN` | yes | Stored as Jenkins credential `forgeops-webhook-token` |
+
+Generate local values with `openssl rand -hex 32` (JWT) or
+`python3 -c 'import secrets; print(secrets.token_urlsafe(24))'` (passwords and
+tokens), and never paste real values into tracked files or shell history on
+shared machines. Rotate a value by generating a new one, updating the
+environment or local `.env`, updating the dependent service account (for
+example the platform `users` row or Gitea admin password), and restarting the
+affected service. Jenkins re-syncs its Gitea and webhook credentials from the
+environment on startup.
+
+Jenkins uses `HudsonPrivateSecurityRealm` plus
+`FullControlOnceLoggedInAuthorizationStrategy` with anonymous read disabled.
+The Jenkinsfile references only the `forgeops-webhook-token` credential ID.
+The Podman socket mount remains a documented local risk and is restricted by
+loopback binding until a later phase changes the build model.
+
+The portal no longer displays default credentials or has non-functional
+password links. Protected routes require a token; signing out clears it.
+Every API `401` clears the stored token and emits `forgeops:auth-expired`,
+which `App` handles by redirecting to `/login`.
+
 ## Policies
 
 - **Secrets:** zero findings. Gitleaks uses its default rules plus a canary

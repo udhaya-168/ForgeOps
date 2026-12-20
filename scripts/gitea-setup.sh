@@ -3,9 +3,11 @@
 # The token is kept in a shell variable and never written to the repository.
 set -euo pipefail
 
+: "${GITEA_ADMIN_PASSWORD:?GITEA_ADMIN_PASSWORD is required}"
+
 BASE_URL="${GITEA_URL:-http://127.0.0.1:3001}"
 ADMIN_USER="${GITEA_ADMIN_USER:-forgeopsadmin}"
-ADMIN_PASS="${GITEA_ADMIN_PASSWORD:-local-dev-password}"
+ADMIN_PASS="$GITEA_ADMIN_PASSWORD"
 ADMIN_EMAIL="${GITEA_ADMIN_EMAIL:-admin@forgeops.local}"
 
 echo "==> Waiting for Gitea"

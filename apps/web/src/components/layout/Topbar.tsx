@@ -1,14 +1,20 @@
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Bell, ChevronRight, CircleUser, Search } from 'lucide-react';
+import { ChevronRight, CircleUser, Search } from 'lucide-react';
 import { ThemeSelector } from '../ui/ThemeSelector';
 import { Dropdown, DropdownItem } from '../ui/navigation';
 import { allNavItems } from './navigation';
+import { clearToken } from '../../lib/api';
 
 export function Topbar() {
   const location = useLocation();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
+
+  const signOut = () => {
+    clearToken();
+    navigate('/login', { replace: true });
+  };
 
   const current = allNavItems.find((item) => item.path === location.pathname);
 
@@ -68,20 +74,11 @@ export function Topbar() {
       </div>
 
       <div className="topbar-right">
-        <span className="health-indicator" title="Services run locally">
-          <span className="dot dot-success" aria-hidden />
-          Local
-        </span>
-
-        <Dropdown label={<Bell size={16} aria-label="Notifications" />} align="right">
-          <div className="dropdown-empty">No notifications yet.</div>
-        </Dropdown>
-
         <ThemeSelector />
 
         <Dropdown label={<CircleUser size={18} aria-label="Account" />} align="right">
-          <DropdownItem>Profile</DropdownItem>
           <DropdownItem onClick={() => navigate('/settings')}>Settings</DropdownItem>
+          <DropdownItem onClick={signOut}>Sign out</DropdownItem>
         </Dropdown>
       </div>
     </header>

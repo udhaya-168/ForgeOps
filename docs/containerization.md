@@ -54,13 +54,18 @@ dedicated internal network without changing application code.
 
 ```bash
 cd containers
-POSTGRES_PASSWORD=change-me-locally podman-compose -f compose.yml build
-POSTGRES_PASSWORD=change-me-locally podman-compose -f compose.yml up -d
+: "${POSTGRES_PASSWORD:?export POSTGRES_PASSWORD first}"
+podman-compose -f compose.yml build
+podman-compose -f compose.yml up -d
 podman ps --format '{{.Names}} {{.Status}}'
 curl -fsS http://127.0.0.1:8080/health | python3 -m json.tool
 podman stats --no-stream
-POSTGRES_PASSWORD=change-me-locally podman-compose -f compose.yml down
+podman-compose -f compose.yml down
 ```
+
+Use the same `POSTGRES_PASSWORD` value already stored in the Postgres data
+volume, or the connection will fail with authentication errors. There is no
+tracked default password.
 
 Or use the helper:
 

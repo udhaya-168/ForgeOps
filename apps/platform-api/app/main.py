@@ -21,11 +21,7 @@ logger = logging.getLogger("forgeops.platform_api")
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
-    if settings.ensure_runtime_secret():
-        logger.warning(
-            "FORGEOPS_JWT_SECRET is not set; using an ephemeral secret. "
-            "Tokens will be invalid after restart. Set it for persistent sessions."
-        )
+    settings.validate_security()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -122,6 +118,3 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return {"status": "ok"}
 
     return app
-
-
-app = create_app()

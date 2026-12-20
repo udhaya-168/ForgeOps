@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Card, EmptyState, Spinner, StatusBadge } from '../components/ui/primitives';
 import { PageHeader } from '../components/ui/PageHeader';
-import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../theme/ThemeProvider';
+import { apiGet, type ApiError } from '../lib/api';
 
 export function DashboardPage() {
   useTheme();
@@ -12,32 +12,16 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const navigate = useNavigate();
-
   useEffect(() => {
     let cancelled = false;
 
     async function fetchSummary() {
       try {
-        const storedToken = localStorage.getItem('forgeops.token');
-        const response = await fetch('/api/v1/summary', {
-          headers: storedToken
-            ? { Authorization: `Bearer ${storedToken}` }
-            : {},
-          credentials: 'same-origin',
-        });
-
-        if (response.status === 401) {
-          setError('Not authenticated');
-          navigate('/login', { replace: true });
-          return;
-        }
-
-        if (!response.ok) throw new Error('Network error');
-        const data = await response.json();
-        setSummary(data);
+        const data = await apiGet<any>('/api/v1/summary');
+        if (!cancelled) setSummary(data);
       } catch (e) {
-        setError((e as Error).message);
+        if ((e as ApiError).status === 401) return;
+        if (!cancelled) setError((e as Error).message);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -50,7 +34,7 @@ export function DashboardPage() {
       cancelled = true;
       clearInterval(interval);
     };
-  }, [navigate]);
+  }, []);
 
   if (loading) return <Spinner label="Loading dashboard…"/>;
   if (error) return <div className="error-state" role="alert"><p>{error}</p></div>;

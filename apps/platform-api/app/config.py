@@ -7,7 +7,6 @@ variable or an entry in ``apps/platform-api/.env`` (which is git-ignored).
 from __future__ import annotations
 
 import os
-import secrets
 from functools import lru_cache
 from pathlib import Path
 
@@ -16,6 +15,17 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 DEFAULT_PODMAN_SOCKET = Path(f"/run/user/{os.getuid()}/podman/podman.sock")
+
+WEAK_CREDENTIALS = frozenset(
+    {
+        "admin",
+        "change-me-locally",
+        "local-dev-password",
+        "password",
+        "replace-with-a-strong-password",
+        "replace-with-at-least-32-random-characters",
+    }
+)
 
 
 class Settings(BaseSettings):
@@ -65,24 +75,27 @@ class Settings(BaseSettings):
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
-    def ensure_runtime_secret(self) -> bool:
-        """Validate or create the JWT signing secret.
+    def validate_security(self) -> None:
+        """Reject missing, short or placeholder credentials at startup.
 
-        Returns ``True`` when an ephemeral secret was generated. Production
-        deployments must provide ``FORGEOPS_JWT_SECRET`` so tokens survive a
-        restart and are not signed with a throwaway key.
+        Both the JWT signing key and any configured administrator password must
+        be explicitly provisioned. There is no built-in default or ephemeral
+        fallback, so a fresh deployment fails fast instead of starting with
+        predictable credentials.
         """
 
-        if self.jwt_secret:
-            if len(self.jwt_secret) < 32:
-                raise RuntimeError("FORGEOPS_JWT_SECRET must be at least 32 characters long")
-            return False
+        if len(self.jwt_secret) < 32 or self.jwt_secret.casefold() in WEAK_CREDENTIALS:
+            raise RuntimeError(
+                "FORGEOPS_JWT_SECRET must be set to at least 32 random characters"
+            )
 
-        if self.environment == "production":
-            raise RuntimeError("FORGEOPS_JWT_SECRET is required when FORGEOPS_ENVIRONMENT=production")
-
-        self.jwt_secret = secrets.token_urlsafe(48)
-        return True
+        if self.admin_password and (
+            len(self.admin_password) < 12
+            or self.admin_password.casefold() in WEAK_CREDENTIALS
+        ):
+            raise RuntimeError(
+                "FORGEOPS_ADMIN_PASSWORD must be at least 12 characters and not a known default"
+            )
 
 
 @lru_cache

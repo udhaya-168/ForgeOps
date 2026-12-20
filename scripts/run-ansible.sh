@@ -3,6 +3,8 @@
 # No Ansible installation is needed on the host.
 set -euo pipefail
 
+: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}"
+
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PLAYBOOK="${1:-automation/ansible/playbooks/deploy.yml}"
 shift || true
@@ -22,7 +24,7 @@ podman run --rm --network host \
   -v /run/user/1000/podman/podman.sock:/run/podman/podman.sock \
   -e XDG_RUNTIME_DIR=/run \
   -e ANSIBLE_CONFIG="${ANSIBLE_DIR}/ansible.cfg" \
-  -e POSTGRES_PASSWORD="${POSTGRES_PASSWORD:-change-me-locally}" \
+  -e POSTGRES_PASSWORD="${POSTGRES_PASSWORD}" \
   "${IMAGE}" \
   -i "${ANSIBLE_DIR}/inventory/hosts.ini" \
   -e "repo_root=${ROOT_DIR}" \
