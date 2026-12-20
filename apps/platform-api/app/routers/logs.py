@@ -15,12 +15,15 @@ router = APIRouter(prefix="/api/v1/logs", tags=["logs"])
 async def query_logs(
     query: str = Query(default='{job=~".+"}', min_length=1, max_length=500),
     limit: int = Query(default=100, ge=1, le=200),
+    since_minutes: int = Query(default=60, ge=5, le=1440),
     _user: UserPrincipal = Depends(require_role("viewer")),
     settings: Settings = Depends(get_settings),
 ) -> list[dict]:
     adapter = LokiAdapter(settings.loki_url, timeout=settings.request_timeout_seconds)
     try:
-        return await adapter.query_logs(query=query, limit=limit)
+        return await adapter.query_logs(
+            query=query, limit=limit, since_minutes=since_minutes
+        )
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,

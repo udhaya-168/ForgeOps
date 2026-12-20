@@ -34,12 +34,17 @@ export function LogsPage() {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('{job=~".+"}');
   const [limit, setLimit] = useState(100);
+  const [sinceMinutes, setSinceMinutes] = useState(60);
 
-  const load = async (q = query, lim = limit) => {
+  const load = async (q = query, lim = limit, since = sinceMinutes) => {
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams({ query: q, limit: String(lim) });
+      const params = new URLSearchParams({
+        query: q,
+        limit: String(lim),
+        since_minutes: String(since),
+      });
       const data = await apiGet<LogEntry[]>(`/api/v1/logs/query?${params.toString()}`);
       setEntries(data);
     } catch (e) {
@@ -57,11 +62,11 @@ export function LogsPage() {
     <div className="page">
       <PageHeader
         title="Logs"
-        description="Recent Loki logs (last 1 hour). Read-only query."
+        description="Recent Loki logs for the selected time range. Read-only query."
         actions={<Button variant="secondary" onClick={() => load()}>Refresh</Button>}
       />
 
-      <Card title="Query" subtitle="LogQL selector passed to Loki (bounded to last 1h, max 200 lines)">
+      <Card title="Query" subtitle="LogQL selector passed to Loki (5 minutes to 24 hours, max 200 lines)">
         <div className="query-bar">
           <input
             className="form-control query-input"
@@ -69,6 +74,21 @@ export function LogsPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <select
+            className="form-control query-limit"
+            aria-label="Time range"
+            value={sinceMinutes}
+            onChange={(e) => setSinceMinutes(Number(e.target.value))}
+          >
+            {[
+              [15, 'Last 15 minutes'],
+              [60, 'Last hour'],
+              [360, 'Last 6 hours'],
+              [1440, 'Last 24 hours'],
+            ].map(([minutes, label]) => (
+              <option key={minutes} value={minutes}>{label}</option>
+            ))}
+          </select>
           <select
             className="form-control query-limit"
             aria-label="Limit"
@@ -85,7 +105,7 @@ export function LogsPage() {
         {loading && <Spinner label="Loading logs…" />}
         {!loading && error && <div className="error-state" role="alert"><p>{error}</p></div>}
         {!loading && !error && entries && entries.length === 0 && (
-          <EmptyState title="No logs found" description="No log lines matched this query in the last hour." />
+          <EmptyState title="No logs found" description="No log lines matched this query in the selected time range." />
         )}
         {!loading && !error && entries && entries.length > 0 && (
           <div className="table-wrap">
