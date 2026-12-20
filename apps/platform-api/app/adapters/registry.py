@@ -170,6 +170,35 @@ class RegistryAdapter:
                         f"{target_repository}:{target_tag} already exists"
                     )
 
+            try:
+                body = source.json()
+            except ValueError:
+                raise RegistryError("registry returned a non-JSON manifest") from None
+            if "manifests" in body and "layers" not in body:
+                raise RegistryError(
+                    "manifest lists cannot be promoted; promote a platform-specific image"
+                )
+
+            blobs = [layer.get("digest") for layer in body.get("layers") or []]
+            config_digest = (body.get("config") or {}).get("digest")
+            if config_digest:
+                blobs.append(config_digest)
+            for digest in blobs:
+                if not isinstance(digest, str) or not digest:
+                    continue
+                # Link each blob to the target repository before the manifest
+                # is accepted (cross-repository mount, no data copy).
+                mounted = await self._request(
+                    client,
+                    "POST",
+                    f"/v2/{target_repository}/blobs/uploads/"
+                    f"?mount={digest}&from={source_repository}",
+                )
+                if mounted.status_code != 201:
+                    raise RegistryError(
+                        f"could not mount blob {digest[:19]} into {target_repository}"
+                    )
+
             content_type = source.headers.get(
                 "Content-Type",
                 "application/vnd.docker.distribution.manifest.v2+json",
