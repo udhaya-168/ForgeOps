@@ -151,7 +151,7 @@ function renderPath(path: string) {
   setToken('test-token');
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[path]}>
         <App />
       </MemoryRouter>
     </ThemeProvider>,

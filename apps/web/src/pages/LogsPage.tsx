@@ -62,18 +62,18 @@ export function LogsPage() {
       />
 
       <Card title="Query" subtitle="LogQL selector passed to Loki (bounded to last 1h, max 200 lines)">
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="query-bar">
           <input
+            className="form-control query-input"
             aria-label="LogQL query"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            style={{ flex: 1, minWidth: 260, padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--bg-input)', color: 'var(--text)' }}
           />
           <select
+            className="form-control query-limit"
             aria-label="Limit"
             value={limit}
             onChange={(e) => setLimit(Number(e.target.value))}
-            style={{ padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--bg-input)', color: 'var(--text)' }}
           >
             {[50, 100, 200].map((n) => <option key={n} value={n}>{n} lines</option>)}
           </select>
@@ -94,10 +94,10 @@ export function LogsPage() {
               <tbody>
                 {entries.map((e, i) => (
                   <tr key={`${e.ts}-${i}`}>
-                    <td style={{ whiteSpace: 'nowrap' }}>{fmtTs(e.ts)}</td>
+                    <td className="nowrap">{fmtTs(e.ts)}</td>
                     <td>{e.container || e.job || '—'}</td>
                     <td><StatusBadge tone={toneForLevel(e.level)}>{e.level || 'unknown'}</StatusBadge></td>
-                    <td style={{ fontFamily: 'var(--font-mono)', fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{e.line}</td>
+                    <td className="log-line">{e.line}</td>
                   </tr>
                 ))}
               </tbody>

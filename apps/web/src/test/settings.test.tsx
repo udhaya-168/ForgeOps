@@ -31,7 +31,7 @@ function renderSettings() {
   setToken('test-token');
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={['/settings']}>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/settings']}>
         <App />
       </MemoryRouter>
     </ThemeProvider>,

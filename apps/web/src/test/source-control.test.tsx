@@ -33,7 +33,7 @@ test('renders repositories from the API', async () => {
 
   render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={['/source-control']}>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/source-control']}>
         <App />
       </MemoryRouter>
     </ThemeProvider>,

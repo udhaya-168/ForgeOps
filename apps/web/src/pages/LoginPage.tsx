@@ -57,7 +57,7 @@ export function LoginPage() {
   if (loading) return <Spinner label="Logging in…"/>;
 
   return (
-    <div className="page">
+    <div className="page login-page">
       <PageHeader
         title="Sign in"
         description="Enter your ForgeOps credentials"
@@ -70,48 +70,46 @@ export function LoginPage() {
             handleLogin();
           }}
         >
-          <div className="card-body">
-            <div className="mb-3">
-              <label htmlFor="username" className="form-label">
-                Username
-              </label>
-              <input
-                id="username"
-                type="text"
-                autoComplete="username"
-                className="form-control"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                required
-              />
-            </div>
+          <div className="mb-3">
+            <label htmlFor="username" className="form-label">
+              Username
+            </label>
+            <input
+              id="username"
+              type="text"
+              autoComplete="username"
+              className="form-control"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              required
+            />
+          </div>
 
-            <div className="mb-3">
-              <label htmlFor="password" className="form-label">
-                Password
-              </label>
-              <input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                className="form-control"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-            </div>
+          <div className="mb-3">
+            <label htmlFor="password" className="form-label">
+              Password
+            </label>
+            <input
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              className="form-control"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </div>
 
-            {error && (
-              <div className="mb-3 text-danger small">
-                {error}
-              </div>
-            )}
-
-            <div className="card-actions">
-              <button type="submit" className="btn btn-primary" disabled={loading}>
-                {loading ? 'Signing in…' : 'Sign in'}
-              </button>
+          {error && (
+            <div className="form-error" role="alert">
+              {error}
             </div>
+          )}
+
+          <div className="form-actions">
+            <button type="submit" className="btn btn-primary" disabled={loading}>
+              {loading ? 'Signing in…' : 'Sign in'}
+            </button>
           </div>
         </form>
       </Card>

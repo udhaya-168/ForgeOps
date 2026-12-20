@@ -8,7 +8,7 @@ import { notifyUnauthorized, setToken } from '../lib/api';
 function renderApp(initial: string) {
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={[initial]}>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={[initial]}>
         <App />
       </MemoryRouter>
     </ThemeProvider>,

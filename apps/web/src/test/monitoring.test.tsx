@@ -8,7 +8,7 @@ function renderMonitoring() {
   localStorage.setItem('forgeops.token', 'test-token');
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={['/monitoring']}>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/monitoring']}>
         <App />
       </MemoryRouter>
     </ThemeProvider>,

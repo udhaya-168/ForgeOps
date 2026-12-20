@@ -54,7 +54,7 @@ function renderBackup() {
   setToken('test-token');
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={['/backup']}>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/backup']}>
         <App />
       </MemoryRouter>
     </ThemeProvider>,

@@ -36,7 +36,7 @@ function renderRegistry() {
   setToken('test-token');
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={['/registry']}>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/registry']}>
         <App />
       </MemoryRouter>
     </ThemeProvider>,

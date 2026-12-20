@@ -8,7 +8,7 @@ function renderAlerts() {
   localStorage.setItem('forgeops.token', 'test-token');
   return render(
     <ThemeProvider>
-      <MemoryRouter initialEntries={['/alerts']}>
+      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }} initialEntries={['/alerts']}>
         <App />
       </MemoryRouter>
     </ThemeProvider>,
