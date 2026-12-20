@@ -50,15 +50,85 @@ No system configuration was changed and no privileged ports are used. On a
 host with compatible CNI plugins, `network_mode: host` can be replaced by a
 dedicated internal network without changing application code.
 
+## Phase 01.3 — Portal and platform API runtime
+
+The core compose stack now includes the portal, platform API, Task API,
+PostgreSQL, and Nginx:
+
+```text
+Browser/curl
+  → forgeops-nginx (portal image, 127.0.0.1:8080)
+      ├── /                         → built React SPA + history fallback
+      ├── /api/, /healthz, /readyz  → forgeops-platform-api (127.0.0.1:8090)
+      └── /tasks, /health, /ready, /version, /metrics
+                                     → forgeops-api blue-green upstream
+  → forgeops-postgres (127.0.0.1:5432)
+```
+
+| File | Purpose |
+|---|---|
+| `apps/platform-api/Containerfile` | Non-root Python 3.12 image for the platform API |
+| `apps/platform-api/container-entrypoint.sh` | Waits for PostgreSQL, then starts the API |
+| `apps/platform-api/.dockerignore` | Keeps env files, virtualenv, tests and data out of the image |
+| `apps/web/Containerfile` | Multi-stage Node 22 build copied into `nginx:alpine` |
+| `apps/web/.dockerignore` | Keeps `node_modules`, `dist`, logs and env files out of context |
+| `containers/.env.example` | Required/optional runtime variables with empty placeholders |
+| `containers/compose.yml` | postgres, api, platform-api and nginx(portal) services |
+
+Runtime details:
+
+- **Platform API:** listens on `127.0.0.1:8090`, uses the existing
+  `forgeops` PostgreSQL database, applies migrations at startup, and binds the
+  rootless Podman socket at `/run/podman/podman.sock`. Compose uses
+  `userns_mode: keep-id` so image UID 1000 matches the host user who owns the
+  socket.
+- **Portal:** the production bundle is built inside the image; Nginx serves it
+  from `/usr/share/nginx/html` with `try_files ... /index.html`. Existing Task
+  API routes remain proxied to `api_green`/`api_blue`, so
+  `scripts/deploy.sh` and `scripts/rollback.sh` keep working.
+- **Secrets:** `containers/.env` is gitignored and mode `600`. It supplies
+  `POSTGRES_PASSWORD`, `FORGEOPS_JWT_SECRET`, and `FORGEOPS_ADMIN_PASSWORD`
+  (plus optional upstream tokens). No secrets are baked into images.
+
+Configure and run:
+
+```bash
+cp containers/.env.example containers/.env
+# Set POSTGRES_PASSWORD, FORGEOPS_JWT_SECRET, FORGEOPS_ADMIN_PASSWORD.
+chmod 600 containers/.env
+./scripts/deploy-podman.sh
+```
+
+`deploy-podman.sh` loads `containers/.env`, builds images, starts the stack,
+waits for Task API and platform API health through Nginx, checks the portal
+HTML, and prints resource usage.
+
+If the PostgreSQL data volume already exists with an older password, rotate the
+role password in place before recreating the containers:
+
+```bash
+podman start forgeops-postgres
+# Run ALTER ROLE forgeops WITH PASSWORD '<new-value>'; inside the container.
+podman exec -i forgeops-postgres psql -U forgeops -d forgeops
+podman stop forgeops-postgres
+```
+
+Then update `containers/.env` (and `app/.env` for local development) and
+recreate the stopped containers with `podman-compose up -d`; the named volume
+and existing task rows are preserved.
+
 ## Practical commands
 
 ```bash
 cd containers
+cp .env.example .env   # fill values, then chmod 600 .env
 : "${POSTGRES_PASSWORD:?export POSTGRES_PASSWORD first}"
 podman-compose -f compose.yml build
 podman-compose -f compose.yml up -d
 podman ps --format '{{.Names}} {{.Status}}'
+curl -fsS http://127.0.0.1:8080/ | grep '<div id="root"></div>'
 curl -fsS http://127.0.0.1:8080/health | python3 -m json.tool
+curl -fsS http://127.0.0.1:8080/readyz
 podman stats --no-stream
 podman-compose -f compose.yml down
 ```
@@ -89,6 +159,10 @@ Or use the helper:
 | `host not found in upstream "api"` | Container DNS unavailable | Use host networking on this host; see above |
 | API stuck at "waiting for database" | Wrong password or DB not listening | `podman logs forgeops-postgres`, check `DATABASE_URL` |
 | Nginx `502` | API not ready yet | Check `podman logs forgeops-api`, wait for healthcheck |
+| `/readyz` returns `503` | Platform API cannot reach PostgreSQL | Check `podman logs forgeops-platform-api` and `FORGEOPS_DATABASE_URL`/password |
+| Platform API Podman probe `down` | Socket mount or UID mismatch | Verify `/run/user/1000/podman/podman.sock`, `userns_mode: keep-id`, and container UID 1000 |
+| `password authentication failed` | Volume was initialized with an older password | Rotate the role with `ALTER ROLE` and update `containers/.env` and `app/.env` |
+| `address already in use` | Another process or stale container owns a port | `ss -tulpen` and `podman ps -a`; recreate stopped ForgeOps containers |
 | `HEALTHCHECK ... ignored` warning | Podman OCI image format | Compose-level healthchecks still apply |
 | CNI firewall version warning | Podman 3.4 plugin mismatch | Harmless with host networking |
 

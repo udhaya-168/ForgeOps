@@ -11,6 +11,12 @@ npm test         # vitest
 npm run build    # type-check + production bundle in dist/
 ```
 
+## Container runtime
+
+The production SPA is built in `apps/web/Containerfile` and served by the
+`forgeops-nginx` portal container on `http://127.0.0.1:8080`; `/api/...` is
+proxied to the platform API. See `docs/containerization.md`.
+
 ## Milestone 1 (current)
 
 - Design tokens for the pure-black dark theme and the white light theme.

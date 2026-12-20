@@ -1,6 +1,6 @@
 # ForgeOps Developer Portal — UI/UX Plan
 
-Status: **In progress** (M3 dashboard wiring done; M4 Alerts slice done 2026-12-19)
+Status: **In progress** (M3 dashboard wiring done; M4 Alerts slice done 2026-12-19; Phase 01.3 serves the built SPA and platform API through the Nginx runtime container).
 
 ## 1. Audit result
 
