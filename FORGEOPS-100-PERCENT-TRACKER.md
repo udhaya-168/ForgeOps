@@ -41,12 +41,12 @@ honestly with the highest status actually earned.
 | WS09 Backup and disaster recovery | 10 | 4 | 6 | 0 |
 | WS10 AI provider integration | 20 | 15 | 0 | 5 |
 | WS11 Advanced engineering intelligence | 12 | 2 | 0 | 10 |
-| WS12 Authentication, security, governance | 20 | 11 | 7 | 2 |
+| WS12 Authentication, security, governance | 20 | 12 | 7 | 1 |
 | WS13 UI/UX and responsive design | 14 | 11 | 1 | 2 |
 | WS14 Documentation and learning references | 11 | 1 | 6 | 4 |
 | WS15 Testing and integration validation | 23 | 10 | 10 | 3 |
 | WS16 Kubernetes readiness and migration | 16 | 0 | 2 | 14 |
-| **Total** | **236** | **95** | **73** | **68** |
+| **Total** | **236** | **96** | **73** | **67** |
 
 "In progress" includes rows at IMPLEMENTED, IN PROGRESS, TESTING, VERIFIED or
 DOCUMENTED but not yet COMPLETED. Counts are the baseline at M00 and are
@@ -306,7 +306,7 @@ recomputed whenever rows change.
 | GOV-17 | §12 | Permissions enforced by backend, not hidden in frontend | COMPLETED | `deps.py` | Authz tests | - | `docs/platform-api.md` | PASS (baseline) | - |
 | GOV-18 | §12 | No frontend-only permission checks | COMPLETED | Role-aware UI + backend checks | `releases.test.tsx` | - | `docs/ui-plan.md` | PASS (baseline) | - |
 | GOV-19 | §12 | Explicit approval for sensitive actions | IN PROGRESS | Confirmation dialogs | `releases.test.tsx` | Enforced confirm | `docs/ui-plan.md` | PENDING | Approval identity recorded |
-| GOV-20 | §14 Phase 11 | Local TLS for Nginx with secure headers | NOT STARTED | `containers/nginx/nginx.conf` (plain HTTP) | `nginx -t` passes | Loopback-only, security headers present | `docs/containerization.md` | PENDING | Add local CA/cert, HTTPS listener, HTTP redirect |
+| GOV-20 | §14 Phase 11 | Local TLS for Nginx with secure headers | COMPLETED | `containers/nginx/nginx.conf`, `containers/nginx/tls/` | `nginx -t`, live curl over HTTPS with the CA | CA-signed, TLS 1.2/1.3, keys mode 600, gitignored | `docs/security.md` | PASS | Dual listener: HTTPS 8443 verified, HTTP 8080 retained |
 
 ---
 
@@ -417,3 +417,4 @@ recomputed whenever rows change.
 | 2026-12-20 | M07: Restic runner, status/snapshots, backup/check, bounded admin restore | M07 |
 | 2026-12-20 | M08 slice 1: logs time-range selection | M08 |
 | 2026-12-20 | M09 slice 1: resource-aware readiness assessment | M09 |
+| 2026-12-20 | M10 slice 1: local TLS on Nginx | M10 |

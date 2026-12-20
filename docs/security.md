@@ -230,6 +230,20 @@ which `App` handles by redirecting to `/login`.
 - AI providers are external APIs only: no Ollama, local model server or GPU
   inference is installed or required.
 
+## M10 — Local TLS
+
+- Nginx serves the same portal and API routing over HTTPS on
+  `127.0.0.1:8443` with TLS 1.2/1.3, alongside the existing HTTP listener on
+  `127.0.0.1:8080` (kept for health checks and local tooling).
+- A local CA and server certificate (SAN `127.0.0.1`, `localhost`) are
+  generated per host with `openssl` and stored in `containers/nginx/tls/`,
+  which is gitignored. The CA certificate is `containers/nginx/tls/ca.crt`;
+  private keys never leave the host and are mode 600.
+- Verification: `curl --cacert containers/nginx/tls/ca.crt https://127.0.0.1:8443/`
+  returns 200; the same request without the CA is rejected.
+- Regenerate after changing the host name or when the certificate expires
+  (825 days for the server certificate).
+
 ## Policies
 
 - **Secrets:** zero findings. Gitleaks uses its default rules plus a canary

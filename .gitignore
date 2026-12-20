@@ -89,3 +89,6 @@ kubernetes/*.local.yaml
 kubernetes/*.local.yml
 kubernetes/secrets/
 kubeconfig-local
+
+# Local TLS material is generated per host and never committed.
+containers/nginx/tls/
