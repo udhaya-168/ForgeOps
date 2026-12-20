@@ -629,3 +629,137 @@ class ReleasePassportRepository:
             (now, passport_id),
         )
         self._connection.commit()
+
+
+class SecurityFindingRepository:
+    """Evidence-based findings with an explicit remediation state."""
+
+    def __init__(self, connection: Connection) -> None:
+        self._connection = connection
+
+    def create_if_absent(
+        self,
+        *,
+        passport_id: int | None,
+        fingerprint: str,
+        source: str,
+        kind: str,
+        severity: str,
+        title: str,
+        detail: str | None,
+    ) -> bool:
+        existing = self._connection.execute(
+            "SELECT id FROM security_findings WHERE fingerprint = ?",
+            (fingerprint,),
+        ).fetchone()
+        if existing is not None:
+            return False
+        now = utc_now()
+        self._connection.execute(
+            """
+            INSERT INTO security_findings (
+                passport_id, fingerprint, source, kind, severity, title,
+                detail, status, created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)
+            """,
+            (passport_id, fingerprint, source, kind, severity, title, detail, now, now),
+        )
+        self._connection.commit()
+        return True
+
+    def find_by_id(self, finding_id: int) -> Any:
+        return self._connection.execute(
+            "SELECT * FROM security_findings WHERE id = ?", (finding_id,)
+        ).fetchone()
+
+    def list_all(
+        self,
+        *,
+        status: str | None = None,
+        passport_id: int | None = None,
+        limit: int = 50,
+    ) -> list[Any]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if status:
+            clauses.append("status = ?")
+            params.append(status)
+        if passport_id is not None:
+            clauses.append("passport_id = ?")
+            params.append(passport_id)
+        where = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.append(limit)
+        return self._connection.execute(
+            "SELECT * FROM security_findings"
+            + where
+            + " ORDER BY CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1"
+            " WHEN 'medium' THEN 2 ELSE 3 END, id DESC LIMIT ?",
+            params,
+        ).fetchall()
+
+    def count_open(self) -> int:
+        row = self._connection.execute(
+            "SELECT COUNT(*) AS total FROM security_findings WHERE status = 'open'"
+        ).fetchone()
+        return int(row["total"])
+
+    def resolve(
+        self, finding_id: int, *, status: str, note: str, resolved_by: str
+    ) -> None:
+        self._connection.execute(
+            """
+            UPDATE security_findings
+            SET status = ?, resolution_note = ?, resolved_by = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (status, note or None, resolved_by, utc_now(), finding_id),
+        )
+        self._connection.commit()
+
+
+class SupplyChainArtifactRepository:
+    """Stored SBOM documents and signature verification results."""
+
+    def __init__(self, connection: Connection) -> None:
+        self._connection = connection
+
+    def create(
+        self,
+        *,
+        kind: str,
+        image: str,
+        content: str,
+        detail: str | None,
+        created_by: str,
+    ) -> int:
+        row = self._connection.execute(
+            """
+            INSERT INTO supply_chain_artifacts (
+                kind, image, content, size_bytes, detail, created_by, created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            RETURNING id
+            """,
+            (kind, image, content, len(content.encode("utf-8")), detail, created_by, utc_now()),
+        ).fetchone()
+        self._connection.commit()
+        return int(row["id"])
+
+    def find_by_id(self, artifact_id: int) -> Any:
+        return self._connection.execute(
+            """
+            SELECT id, kind, image, size_bytes, detail, created_by, created_at
+            FROM supply_chain_artifacts WHERE id = ?
+            """,
+            (artifact_id,),
+        ).fetchone()
+
+    def list_all(self, *, limit: int = 20) -> list[Any]:
+        return self._connection.execute(
+            """
+            SELECT id, kind, image, size_bytes, detail, created_by, created_at
+            FROM supply_chain_artifacts ORDER BY id DESC LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()

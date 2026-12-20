@@ -124,6 +124,29 @@ A broken upstream can never raise through the API and break the dashboard.
 - All three endpoints are read-only and require the `viewer` role. No scan
   execution, backup restore, or settings mutation is exposed.
 
+### Supply-chain security and findings (M06)
+
+- `GET /api/v1/security/tools` (viewer+) reports whether Syft, Cosign and a
+  Cosign public key are available. Absent tools are reported, never simulated.
+- `POST /api/v1/security/sbom` (developer+) runs `syft <image> -o spdx-json`,
+  stores the document (2 MB limit) and returns artifact metadata. A missing
+  tool returns 503; a failing tool returns a sanitized 502.
+- `POST /api/v1/security/verify-signature` (developer+) runs
+  `cosign verify --key <public key> <image>`; a configured key is required
+  (409 otherwise).
+- `GET /api/v1/security/artifacts` (viewer+) lists stored SBOM/signature records.
+- `POST /api/v1/security/passports/{id}/evaluate` (developer+) applies the
+  deterministic passport policy and creates idempotent findings for missing,
+  failed or absent evidence.
+- `GET /api/v1/security/findings` (viewer+) and
+  `PATCH /api/v1/security/findings/{id}` (developer+) list and remediate or
+  accept findings with an actor and note.
+- Audit: `security.sbom`, `security.verify_signature`, `security.evaluate`,
+  `security.finding.resolve`.
+- Live SBOM and signature runs require the Syft/Cosign binaries. The
+  integration is tested with controlled stub executables and reports missing
+  tools honestly at runtime.
+
 ### Release evidence passports (M05)
 
 - `GET /api/v1/releases/passports` (viewer+) lists passports with their
@@ -314,6 +337,13 @@ not invalidate an already-issued token.
 | GET | `/api/v1/security/status` | viewer+ | Gitleaks config counts and report metadata |
 | GET | `/api/v1/backup/runs` | viewer+ | Local backup inventory (`limit`) |
 | GET | `/api/v1/settings` | viewer+ | Non-secret runtime configuration |
+| GET | `/api/v1/security/tools` | viewer+ | Supply-chain tool availability |
+| POST | `/api/v1/security/sbom` | developer+ | Generate and store an SBOM |
+| POST | `/api/v1/security/verify-signature` | developer+ | Verify an image signature |
+| GET | `/api/v1/security/artifacts` | viewer+ | Stored SBOM/signature records |
+| POST | `/api/v1/security/passports/{id}/evaluate` | developer+ | Evaluate passport policy into findings |
+| GET | `/api/v1/security/findings` | viewer+ | Security findings |
+| PATCH | `/api/v1/security/findings/{id}` | developer+ | Remediate or accept a finding |
 | GET | `/api/v1/releases/passports` | viewer+ | Release evidence passports |
 | POST | `/api/v1/releases/passports` | developer+ | Create a passport |
 | GET | `/api/v1/releases/passports/{id}` | viewer+ | Passport with evidence and missing list |

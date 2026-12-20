@@ -5,12 +5,14 @@ import { PageHeader } from '../components/ui/PageHeader';
 import {
   Button,
   Card,
+  EmptyState,
   ErrorState,
   Spinner,
   StatusBadge,
   type StatusTone,
 } from '../components/ui/primitives';
-import { apiGet, type ApiError } from '../lib/api';
+import { Modal } from '../components/ui/Modal';
+import { apiGet, apiPatch, type ApiError } from '../lib/api';
 import { formatBytes, formatDateTime } from '../lib/format';
 
 type GitleaksConfig = {
@@ -137,11 +139,39 @@ function reportRows(status: SecurityStatus): ReportRow[] {
   ];
 }
 
+type SecurityFinding = {
+  id: number;
+  passport_id: number | null;
+  fingerprint: string;
+  source: string;
+  kind: string;
+  severity: string;
+  title: string;
+  detail: string | null;
+  status: string;
+  resolution_note: string | null;
+  resolved_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+type ToolStatus = { name: string; available: boolean; detail: string };
+
 export function SecurityPage() {
   const navigate = useNavigate();
   const [status, setStatus] = useState<SecurityStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [findings, setFindings] = useState<SecurityFinding[] | null>(null);
+  const [findingsError, setFindingsError] = useState<string | null>(null);
+  const [tools, setTools] = useState<ToolStatus[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [resolveTarget, setResolveTarget] = useState<{
+    finding: SecurityFinding;
+    status: 'remediated' | 'accepted';
+  } | null>(null);
+  const [resolveNote, setResolveNote] = useState('');
+  const [resolveBusy, setResolveBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -161,9 +191,48 @@ export function SecurityPage() {
     }
   }, [navigate]);
 
+  const loadFindings = useCallback(async () => {
+    setFindingsError(null);
+    try {
+      setFindings(await apiGet<SecurityFinding[]>('/api/v1/security/findings'));
+    } catch (e) {
+      setFindingsError((e as ApiError).message || 'Failed to load security findings');
+    }
+  }, []);
+
+  const loadTools = useCallback(async () => {
+    try {
+      setTools(await apiGet<ToolStatus[]>('/api/v1/security/tools'));
+    } catch {
+      setTools([]);
+    }
+  }, []);
+
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadFindings();
+    void loadTools();
+  }, [load, loadFindings, loadTools]);
+
+  const resolveFinding = async () => {
+    if (!resolveTarget) return;
+    setResolveBusy(true);
+    try {
+      await apiPatch(
+        `/api/v1/security/findings/${resolveTarget.finding.id}`,
+        { status: resolveTarget.status, note: resolveNote },
+      );
+      setNotice(`Finding ${resolveTarget.finding.id} ${resolveTarget.status}.`);
+      setResolveTarget(null);
+      setResolveNote('');
+      await loadFindings();
+    } catch (e) {
+      setFindingsError((e as ApiError).message || 'Failed to update the finding');
+      setResolveTarget(null);
+    } finally {
+      setResolveBusy(false);
+    }
+  };
 
   const config = status?.gitleaks;
   const reports = status?.reports;
@@ -289,8 +358,145 @@ export function SecurityPage() {
               emptyDescription="No security scan reports have been written yet."
             />
           </Card>
+
+          <Card
+            title="Supply-chain tools"
+            subtitle="External binaries. Absent tools are reported honestly, never simulated."
+          >
+            {tools.length === 0 ? (
+              <EmptyState
+                title="Tool status unavailable"
+                description="The platform API did not report tool availability."
+              />
+            ) : (
+              <ul className="service-list">
+                {tools.map((tool) => (
+                  <li key={tool.name}>
+                    <span>
+                      {tool.name} <code className="muted small">{tool.detail}</code>
+                    </span>
+                    <StatusBadge tone={tool.available ? 'success' : 'warning'}>
+                      {tool.available ? 'available' : 'not installed'}
+                    </StatusBadge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Card
+            title="Security findings"
+            subtitle="Evidence-based findings from release passport policy. Remediation records the actor and note."
+            actions={
+              <Button variant="secondary" onClick={() => void loadFindings()}>
+                Refresh findings
+              </Button>
+            }
+          >
+            {notice && <div className="notice">{notice}</div>}
+            {findingsError && <div className="form-error">{findingsError}</div>}
+            {findings && findings.length === 0 && (
+              <EmptyState
+                title="No findings"
+                description="Evaluate a release passport to generate findings."
+              />
+            )}
+            {findings && findings.length > 0 && (
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Severity</th>
+                      <th>Title</th>
+                      <th>Source</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {findings.map((finding) => (
+                      <tr key={finding.id}>
+                        <td>
+                          <StatusBadge
+                            tone={
+                              finding.severity === 'critical' || finding.severity === 'high'
+                                ? 'error'
+                                : finding.severity === 'medium'
+                                  ? 'warning'
+                                  : 'neutral'
+                            }
+                          >
+                            {finding.severity}
+                          </StatusBadge>
+                        </td>
+                        <td>{finding.title}</td>
+                        <td>{finding.source}</td>
+                        <td>
+                          <StatusBadge tone={finding.status === 'open' ? 'warning' : 'success'}>
+                            {finding.status}
+                          </StatusBadge>
+                        </td>
+                        <td>
+                          {finding.status === 'open' ? (
+                            <div className="row-actions">
+                              <Button
+                                variant="ghost"
+                                onClick={() =>
+                                  setResolveTarget({ finding, status: 'remediated' })
+                                }
+                              >
+                                Remediate
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                onClick={() => setResolveTarget({ finding, status: 'accepted' })}
+                              >
+                                Accept
+                              </Button>
+                            </div>
+                          ) : (
+                            finding.resolved_by ?? '—'
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
         </>
       )}
+
+      <Modal
+        open={resolveTarget !== null}
+        title={
+          resolveTarget?.status === 'remediated'
+            ? 'Mark finding remediated'
+            : 'Accept finding risk'
+        }
+        onClose={() => setResolveTarget(null)}
+      >
+        <div className="mb-3">
+          <label htmlFor="resolve-note" className="form-label">
+            Resolution note
+          </label>
+          <input
+            id="resolve-note"
+            className="form-control"
+            value={resolveNote}
+            onChange={(event) => setResolveNote(event.target.value)}
+          />
+        </div>
+        <div className="form-actions">
+          <Button variant="ghost" onClick={() => setResolveTarget(null)}>
+            Cancel
+          </Button>
+          <Button variant="primary" onClick={() => void resolveFinding()} disabled={resolveBusy}>
+            {resolveTarget?.status === 'remediated' ? 'Mark remediated' : 'Accept risk'}
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }

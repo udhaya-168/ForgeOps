@@ -140,6 +140,8 @@ const RESPONSES: Record<string, unknown> = {
     can_deploy: true,
     can_rollback: true,
   },
+  '/api/v1/security/findings': [],
+  '/api/v1/security/tools': [],
   '/api/v1/security/status': {
     gitleaks: {
       config_present: true,
