@@ -14,7 +14,23 @@ import { BuildsPage } from './pages/BuildsPage';
 import { LogsPage } from './pages/LogsPage';
 import { ContainersPage } from './pages/ContainersPage';
 import { InfrastructurePage } from './pages/InfrastructurePage';
+import { UsersPage } from './pages/UsersPage';
+import { AuditPage } from './pages/AuditPage';
 import { AUTH_EXPIRED_EVENT, getToken } from './lib/api';
+
+const implementedPaths = new Set([
+  '/dashboard',
+  '/alerts',
+  '/monitoring',
+  '/source-control',
+  '/pipelines',
+  '/builds',
+  '/logs',
+  '/containers',
+  '/infrastructure',
+  '/users',
+  '/audit',
+]);
 
 function RequireAuth({ children }: { children: ReactNode }) {
   if (!getToken()) {
@@ -52,8 +68,10 @@ export function App() {
         <Route path="/logs" element={<LogsPage />} />
         <Route path="/containers" element={<ContainersPage />} />
         <Route path="/infrastructure" element={<InfrastructurePage />} />
+        <Route path="/users" element={<UsersPage />} />
+        <Route path="/audit" element={<AuditPage />} />
         {allNavItems
-          .filter((item) => item.path !== '/dashboard' && item.path !== '/alerts' && item.path !== '/monitoring' && item.path !== '/source-control' && item.path !== '/pipelines' && item.path !== '/builds' && item.path !== '/logs' && item.path !== '/containers' && item.path !== '/infrastructure')
+          .filter((item) => !implementedPaths.has(item.path))
           .map((item) => (
             <Route
               key={item.path}

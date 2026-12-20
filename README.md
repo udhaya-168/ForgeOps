@@ -134,7 +134,7 @@ See [AGENTS.md](AGENTS.md) for the full working rules and
 
 ### Getting started
 
-Current milestone: Phase 01.4 — CI baseline and documentation.
+Current milestone: Phase 02.1 — User management and audit center.
 
 ### Local access
 
@@ -199,5 +199,6 @@ Ansible playbooks for repeatable operations, Prometheus/Grafana monitoring,
 and blue-green deployment with Nginx rollback. Phase 11 (K3s) is deferred
 per AGENTS.md; the host remains Podman-first. Phase 01.1–01.4 hardening is
 complete (security baseline, platform database foundation, portal/Podman
-runtime, and CI baseline). K12 final documentation and interview prep is in
-progress.
+runtime, and CI baseline). Phase 02.1 adds admin-only user management (create,
+role/status changes, password reset) and audit-log filtering in the portal.
+K12 final documentation and interview prep is in progress.

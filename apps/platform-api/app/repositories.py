@@ -27,6 +27,7 @@ class UserRepository:
         role: str = "viewer",
         *,
         iterations: int = 600_000,
+        is_active: bool = True,
     ) -> int:
         if role not in ROLES:
             raise ValueError(f"role must be one of {ROLES}")
@@ -34,10 +35,16 @@ class UserRepository:
         row = self._connection.execute(
             """
             INSERT INTO users (username, password_hash, role, is_active, created_at)
-            VALUES (?, ?, ?, 1, ?)
+            VALUES (?, ?, ?, ?, ?)
             RETURNING id
             """,
-            (username, hash_password(password, iterations), role, utc_now()),
+            (
+                username,
+                hash_password(password, iterations),
+                role,
+                1 if is_active else 0,
+                utc_now(),
+            ),
         ).fetchone()
         self._connection.commit()
         return int(row["id"])
@@ -61,6 +68,59 @@ class UserRepository:
             """,
             (username,),
         ).fetchone()
+
+    def find_by_id(self, user_id: int) -> Any:
+        return self._connection.execute(
+            """
+            SELECT id, username, role, is_active, created_at, last_login_at
+            FROM users
+            WHERE id = ?
+            """,
+            (user_id,),
+        ).fetchone()
+
+    def count_active_admins(self, *, exclude_user_id: int | None = None) -> int:
+        sql = "SELECT COUNT(*) AS total FROM users WHERE role = ? AND is_active = 1"
+        params: list[Any] = ["admin"]
+        if exclude_user_id is not None:
+            sql += " AND id <> ?"
+            params.append(exclude_user_id)
+        row = self._connection.execute(sql, params).fetchone()
+        return int(row["total"])
+
+    def update(
+        self,
+        user_id: int,
+        *,
+        role: str | None = None,
+        is_active: bool | None = None,
+        password: str | None = None,
+        iterations: int = 600_000,
+    ) -> None:
+        assignments: list[str] = []
+        params: list[Any] = []
+
+        if role is not None:
+            if role not in ROLES:
+                raise ValueError(f"role must be one of {ROLES}")
+            assignments.append("role = ?")
+            params.append(role)
+        if is_active is not None:
+            assignments.append("is_active = ?")
+            params.append(1 if is_active else 0)
+        if password is not None:
+            assignments.append("password_hash = ?")
+            params.append(hash_password(password, iterations))
+
+        if not assignments:
+            return
+
+        params.append(user_id)
+        self._connection.execute(
+            f"UPDATE users SET {', '.join(assignments)} WHERE id = ?",
+            params,
+        )
+        self._connection.commit()
 
     def update_last_login(self, user_id: int) -> None:
         self._connection.execute(
