@@ -60,6 +60,7 @@ def create_access_token(settings: Settings, username: str, role: str) -> tuple[s
     expires = now + timedelta(minutes=settings.token_ttl_minutes)
     payload = {
         "sub": username,
+        "jti": secrets.token_hex(16),
         "role": role,
         "iat": now,
         "exp": expires,

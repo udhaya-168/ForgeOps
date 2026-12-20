@@ -11,7 +11,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .config import Settings
 from .db import Connection
-from .repositories import UserRepository
+from .repositories import RevokedTokenRepository, UserRepository
 from .security import LoginThrottle, decode_access_token
 
 ROLE_RANK = {"viewer": 1, "developer": 2, "admin": 3}
@@ -62,6 +62,10 @@ def get_current_user(
         payload = decode_access_token(settings, credentials.credentials)
     except jwt.PyJWTError:
         raise _unauthorized("Invalid or expired token") from None
+
+    jti = payload.get("jti")
+    if isinstance(jti, str) and RevokedTokenRepository(connection).is_revoked(jti):
+        raise _unauthorized("Token has been revoked")
 
     username = payload.get("sub")
     if not isinstance(username, str) or not username:

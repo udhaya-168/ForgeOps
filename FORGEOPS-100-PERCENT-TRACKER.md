@@ -41,12 +41,12 @@ honestly with the highest status actually earned.
 | WS09 Backup and disaster recovery | 10 | 4 | 6 | 0 |
 | WS10 AI provider integration | 20 | 15 | 0 | 5 |
 | WS11 Advanced engineering intelligence | 12 | 2 | 0 | 10 |
-| WS12 Authentication, security, governance | 20 | 12 | 7 | 1 |
+| WS12 Authentication, security, governance | 20 | 13 | 6 | 1 |
 | WS13 UI/UX and responsive design | 14 | 11 | 1 | 2 |
 | WS14 Documentation and learning references | 11 | 1 | 6 | 4 |
 | WS15 Testing and integration validation | 23 | 10 | 10 | 3 |
 | WS16 Kubernetes readiness and migration | 16 | 0 | 2 | 14 |
-| **Total** | **236** | **96** | **73** | **67** |
+| **Total** | **236** | **97** | **72** | **67** |
 
 "In progress" includes rows at IMPLEMENTED, IN PROGRESS, TESTING, VERIFIED or
 DOCUMENTED but not yet COMPLETED. Counts are the baseline at M00 and are
@@ -290,7 +290,7 @@ recomputed whenever rows change.
 | GOV-01 | §12 | Secure authentication | COMPLETED | `routers/auth.py`, `security.py` | `test_auth.py` | JWT, lockout | `docs/security.md` | PASS (baseline) | - |
 | GOV-02 | §12 | Role-based authorization | COMPLETED | `deps.py` | Authz tests | Backend-enforced | `docs/platform-api.md` | PASS (baseline) | - |
 | GOV-03 | §12 | Password hashing | COMPLETED | `security.py` | `test_auth.py` | Bcrypt-class hashing | `docs/security.md` | PASS (baseline) | - |
-| GOV-04 | §12 | Session security | IN PROGRESS | JWT in localStorage | `api.test.ts` | 401 clears token | `docs/security.md` | PENDING | Revocation, expiry UX, session list |
+| GOV-04 | §12 | Session security | COMPLETED | `security.py`, `deps.py`, `routers/auth.py`, `Topbar.tsx` | `test_session_revocation.py` (3), `app.test.tsx` | jti revocation checked on every request | `docs/platform-api.md` | PASS | Logout revokes server-side; expiry redirects via 401. No session list yet |
 | GOV-05 | §12 | API authentication | COMPLETED | Bearer dependency | Backend tests | - | `docs/platform-api.md` | PASS (baseline) | - |
 | GOV-06 | §12 | Input validation | COMPLETED | Pydantic models | Validation tests | - | `docs/platform-api.md` | PASS (baseline) | - |
 | GOV-07 | §12 | Secure database access | COMPLETED | SQLAlchemy, parameterized | `test_database.py` | No raw SQL concatenation found | `docs/platform-api.md` | PASS (baseline) | - |
@@ -418,3 +418,4 @@ recomputed whenever rows change.
 | 2026-12-20 | M08 slice 1: logs time-range selection | M08 |
 | 2026-12-20 | M09 slice 1: resource-aware readiness assessment | M09 |
 | 2026-12-20 | M10 slice 1: local TLS on Nginx | M10 |
+| 2026-12-20 | M10 slice 2: JWT revocation on logout | M10 |

@@ -64,7 +64,9 @@ test('sign out clears the token and returns to login', async () => {
   fireEvent.click(screen.getByRole('button', { name: /account/i }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }));
 
-  expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+  expect(
+    await screen.findByRole('heading', { name: 'Sign in' }),
+  ).toBeInTheDocument();
   expect(localStorage.getItem('forgeops.token')).toBeNull();
 });
 

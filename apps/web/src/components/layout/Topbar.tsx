@@ -4,7 +4,7 @@ import { ChevronRight, CircleUser, Menu, Search } from 'lucide-react';
 import { ThemeSelector } from '../ui/ThemeSelector';
 import { Dropdown, DropdownItem } from '../ui/navigation';
 import { allNavItems } from './navigation';
-import { clearToken } from '../../lib/api';
+import { apiPost, clearToken } from '../../lib/api';
 
 interface TopbarProps {
   navigationOpen?: boolean;
@@ -19,7 +19,12 @@ export function Topbar({
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
 
-  const signOut = () => {
+  const signOut = async () => {
+    try {
+      await apiPost('/api/v1/auth/logout', {});
+    } catch {
+      /* Clear the local token even if the API is unreachable. */
+    }
     clearToken();
     navigate('/login', { replace: true });
   };
@@ -97,7 +102,7 @@ export function Topbar({
 
         <Dropdown label={<CircleUser size={18} aria-label="Account" />} align="right">
           <DropdownItem onClick={() => navigate('/settings')}>Settings</DropdownItem>
-          <DropdownItem onClick={signOut}>Sign out</DropdownItem>
+          <DropdownItem onClick={() => void signOut()}>Sign out</DropdownItem>
         </Dropdown>
       </div>
     </header>
