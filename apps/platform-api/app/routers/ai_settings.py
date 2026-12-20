@@ -9,13 +9,13 @@ from __future__ import annotations
 
 from time import perf_counter
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from ..adapters.ai import DEFAULT_AI_PROVIDER, AiProviderError, build_ai_provider
 from ..config import Settings
 from ..db import Connection
 from ..deps import UserPrincipal, get_db, get_settings, require_role
-from ..models import AiConfigOut, AiConfigUpdate, AiTestResponse
+from ..models import AiConfigOut, AiConfigUpdate, AiRequestOut, AiTestResponse
 from ..repositories import AiRepository, AuditRepository
 from ..secrets import SecretCipher, SecretDecryptionError
 
@@ -65,6 +65,16 @@ def read_ai_config(
 ) -> AiConfigOut:
     row = AiRepository(connection).get_config()
     return _view(row, settings)
+
+
+@router.get("/history", response_model=list[AiRequestOut])
+def ai_request_history(
+    limit: int = Query(default=10, ge=1, le=50),
+    connection: Connection = Depends(get_db),
+    _user: UserPrincipal = Depends(require_role("admin")),
+) -> list[AiRequestOut]:
+    rows = AiRepository(connection).recent_requests(limit=limit)
+    return [AiRequestOut(**dict(row)) for row in rows]
 
 
 @router.put("", response_model=AiConfigOut)

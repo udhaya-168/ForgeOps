@@ -30,6 +30,22 @@ class AiProviderError(Exception):
     """Sanitized provider failure that is safe to show to the caller."""
 
 
+def check_response(response: httpx.Response) -> None:
+    """Map provider HTTP failures to sanitized, actionable errors."""
+
+    if response.status_code < 400:
+        return
+    if response.status_code == 401:
+        raise AiProviderError("provider rejected the API key (HTTP 401)")
+    if response.status_code == 403:
+        raise AiProviderError("provider denied access (HTTP 403)")
+    if response.status_code == 429:
+        retry_after = response.headers.get("Retry-After", "").strip()
+        suffix = f"; retry after {retry_after}s" if retry_after.isdigit() else ""
+        raise AiProviderError(f"provider rate limit reached (HTTP 429){suffix}")
+    raise AiProviderError(f"provider error (HTTP {response.status_code})")
+
+
 class AiProvider(ABC):
     name: str = "unknown"
 
@@ -47,6 +63,13 @@ class AiProvider(ABC):
         self._model = model
         self._timeout = timeout
         self._transport = transport
+
+    def _client(self) -> httpx.AsyncClient:
+        return httpx.AsyncClient(
+            timeout=self._timeout,
+            transport=self._transport,
+            follow_redirects=True,
+        )
 
     @abstractmethod
     async def complete(self, prompt: str, *, max_tokens: int = 64) -> AiReply:

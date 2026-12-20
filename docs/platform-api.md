@@ -127,7 +127,8 @@ A broken upstream can never raise through the API and break the dashboard.
 ### AI provider settings (M01)
 
 - External model APIs only: no local model server, Ollama or GPU inference is
-  installed or required.
+  installed or required. Supported providers: OpenAI, OpenAI-compatible,
+  Anthropic and Google Gemini.
 - `GET /api/v1/settings/ai` (admin) returns the saved provider configuration
   with `api_key_set` and a masked `api_key_masked` hint (`••••` plus the last
   four characters). The full key is never returned.
@@ -140,6 +141,9 @@ A broken upstream can never raise through the API and break the dashboard.
   usage, or a sanitized `502` error (401/403/429/timeout/connection failures).
   Each attempt is written to `ai_request_log` and the audit trail
   (`ai.config.update`, `ai.test`).
+- `GET /api/v1/settings/ai/history` (admin) lists recent AI attempts with
+  provider, model, purpose, outcome, latency and token counts. Prompt content
+  and API keys are never stored.
 - Keys are encrypted with Fernet before storage (`app/secrets.py`), using a key
   derived with SHA-256 from `FORGEOPS_AI_ENCRYPTION_SECRET` when set, otherwise
   from the mandatory `FORGEOPS_JWT_SECRET`. Rotating the source secret requires
@@ -244,6 +248,7 @@ not invalidate an already-issued token.
 | GET | `/api/v1/backup/runs` | viewer+ | Local backup inventory (`limit`) |
 | GET | `/api/v1/settings` | viewer+ | Non-secret runtime configuration |
 | GET | `/api/v1/settings/ai` | admin | AI provider configuration (key masked) |
+| GET | `/api/v1/settings/ai/history` | admin | Recent AI request/usage records |
 | PUT | `/api/v1/settings/ai` | admin | Save AI provider configuration |
 | POST | `/api/v1/settings/ai/test` | admin | Test the stored AI provider connection |
 | GET | `/api/v1/users` | admin | Local user list |

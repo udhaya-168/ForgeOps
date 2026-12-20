@@ -42,9 +42,13 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 function mockRoutes(routes: Record<string, Route>) {
+  const merged: Record<string, Route> = {
+    '/api/v1/settings/ai/history': { body: [] },
+    ...routes,
+  };
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = new URL(String(input), 'http://localhost');
-    const route = routes[url.pathname];
+    const route = merged[url.pathname];
     if (!route) throw new Error(`Unexpected request: ${url.pathname}`);
     return jsonResponse(route.body, route.status ?? 200);
   });
@@ -223,4 +227,35 @@ test('shows an administrator notice when AI settings are forbidden', async () =>
   await waitFor(() => {
     expect(screen.queryByLabelText('Model')).not.toBeInTheDocument();
   });
+});
+
+
+test('renders recent AI request history with usage', async () => {
+  mockRoutes({
+    '/api/v1/settings': { body: SETTINGS },
+    '/api/v1/settings/ai': { body: AI_CONFIG },
+    '/api/v1/settings/ai/history': {
+      body: [
+        {
+          created_at: '2026-12-20T00:00:00+00:00',
+          actor: 'admin',
+          provider: 'openai-compatible',
+          model: 'test-model',
+          purpose: 'connection-test',
+          outcome: 'success',
+          latency_ms: 42,
+          detail: null,
+          prompt_tokens: 9,
+          completion_tokens: 1,
+        },
+      ],
+    },
+  });
+
+  renderSettings();
+
+  expect(await screen.findByText('Recent AI requests')).toBeInTheDocument();
+  expect(screen.getByText('connection-test')).toBeInTheDocument();
+  expect(screen.getByText('42 ms')).toBeInTheDocument();
+  expect(screen.getByText('9 / 1')).toBeInTheDocument();
 });

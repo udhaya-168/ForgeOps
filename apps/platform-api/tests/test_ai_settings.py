@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 
 import httpx
+import pytest
 
 from app.secrets import SecretCipher
 
@@ -39,6 +40,7 @@ def chat_handler(request: httpx.Request) -> httpx.Response:
 
 def test_ai_settings_requires_authentication(client):
     assert client.get("/api/v1/settings/ai").status_code == 401
+    assert client.get("/api/v1/settings/ai/history").status_code == 401
     assert client.put("/api/v1/settings/ai", json=CONFIG).status_code == 401
     assert client.post("/api/v1/settings/ai/test").status_code == 401
 
@@ -49,6 +51,10 @@ def test_ai_settings_are_admin_only(client, make_user, login, auth_headers):
         token = login(username, "test-viewer-password").json()["access_token"]
         headers = auth_headers(token)
         assert client.get("/api/v1/settings/ai", headers=headers).status_code == 403
+        assert (
+            client.get("/api/v1/settings/ai/history", headers=headers).status_code
+            == 403
+        )
         assert save(client, headers).status_code == 403
         assert (
             client.post("/api/v1/settings/ai/test", headers=headers).status_code
@@ -142,7 +148,7 @@ def test_invalid_ai_configuration_is_rejected(client, admin_token, auth_headers)
         == 422
     )
     assert save(client, headers, timeout_seconds=0).status_code == 422
-    assert save(client, headers, provider="anthropic").status_code == 422
+    assert save(client, headers, provider="local-llm").status_code == 422
 
 
 def test_connection_test_success_records_usage_and_audit(
@@ -234,3 +240,34 @@ def test_platform_keeps_working_when_ai_is_unreachable(
     assert client.post("/api/v1/settings/ai/test", headers=headers).status_code == 502
     assert client.get("/api/v1/settings", headers=headers).status_code == 200
     assert client.get("/healthz").status_code == 200
+
+
+@pytest.mark.parametrize(
+    "provider", ["openai-compatible", "openai", "anthropic", "gemini"]
+)
+def test_all_supported_providers_are_accepted(
+    client, admin_token, auth_headers, provider
+):
+    response = save(client, auth_headers(admin_token), provider=provider)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["provider"] == provider
+
+
+def test_request_history_lists_recent_attempts(
+    client, admin_token, auth_headers, app
+):
+    headers = auth_headers(admin_token)
+    save(client, headers)
+    app.state.ai_transport = httpx.MockTransport(chat_handler)
+    assert client.post("/api/v1/settings/ai/test", headers=headers).status_code == 200
+
+    response = client.get("/api/v1/settings/ai/history?limit=5", headers=headers)
+
+    assert response.status_code == 200
+    entries = response.json()
+    assert len(entries) == 1
+    assert entries[0]["purpose"] == "connection-test"
+    assert entries[0]["outcome"] == "success"
+    assert entries[0]["prompt_tokens"] == 9
+    assert API_KEY not in response.text

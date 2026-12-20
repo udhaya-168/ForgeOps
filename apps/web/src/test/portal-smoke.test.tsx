@@ -236,6 +236,7 @@ const RESPONSES: Record<string, unknown> = {
     updated_at: null,
     updated_by: null,
   },
+  '/api/v1/settings/ai/history': [],
 };
 
 const ROUTES = [

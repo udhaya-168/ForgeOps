@@ -170,7 +170,7 @@ class ReleaseActionResponse(BaseModel):
     detail: str
 
 
-AI_PROVIDER = Literal["openai-compatible"]
+AI_PROVIDER = Literal["openai-compatible", "openai", "anthropic", "gemini"]
 
 
 class AiConfigUpdate(BaseModel):
@@ -213,6 +213,19 @@ class AiConfigOut(BaseModel):
     api_key_masked: str | None = None
     updated_at: str | None = None
     updated_by: str | None = None
+
+
+class AiRequestOut(BaseModel):
+    created_at: str
+    actor: str
+    provider: str
+    model: str
+    purpose: str
+    outcome: Literal["success", "failure"]
+    latency_ms: int | None = None
+    detail: str | None = None
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
 
 
 class AiTestResponse(BaseModel):

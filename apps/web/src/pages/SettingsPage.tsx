@@ -39,6 +39,19 @@ type AiConfig = {
   updated_by: string | null;
 };
 
+type AiRequest = {
+  created_at: string;
+  actor: string;
+  provider: string;
+  model: string;
+  purpose: string;
+  outcome: 'success' | 'failure';
+  latency_ms: number | null;
+  detail: string | null;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+};
+
 type AiTestResult = {
   ok: boolean;
   provider: string;
@@ -75,6 +88,7 @@ export function SettingsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [aiConfig, setAiConfig] = useState<AiConfig | null>(null);
+  const [aiHistory, setAiHistory] = useState<AiRequest[]>([]);
   const [aiForm, setAiForm] = useState<AiForm>(EMPTY_AI_FORM);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiNotice, setAiNotice] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
@@ -111,6 +125,12 @@ export function SettingsPage() {
         enabled: data.enabled,
         timeoutSeconds: data.timeout_seconds,
       });
+      try {
+        const history = await apiGet<AiRequest[]>('/api/v1/settings/ai/history?limit=10');
+        setAiHistory(history);
+      } catch {
+        setAiHistory([]);
+      }
     } catch (e) {
       const err = e as ApiError;
       if (err.status === 401) {
@@ -311,6 +331,9 @@ export function SettingsPage() {
                       }
                     >
                       <option value="openai-compatible">OpenAI-compatible</option>
+                      <option value="openai">OpenAI</option>
+                      <option value="anthropic">Anthropic</option>
+                      <option value="gemini">Google Gemini</option>
                     </select>
                   </div>
                   <div className="filter-field">
@@ -424,6 +447,42 @@ export function SettingsPage() {
                   </Button>
                 </div>
               </form>
+            )}
+
+            {aiHistory.length > 0 && (
+              <div className="table-wrap">
+                <table className="data-table">
+                  <caption className="form-label">Recent AI requests</caption>
+                  <thead>
+                    <tr>
+                      <th>Time</th>
+                      <th>Purpose</th>
+                      <th>Model</th>
+                      <th>Outcome</th>
+                      <th>Latency</th>
+                      <th>Tokens</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {aiHistory.map((entry, index) => (
+                      <tr key={`${entry.created_at}-${index}`}>
+                        <td className="nowrap">{entry.created_at}</td>
+                        <td>{entry.purpose}</td>
+                        <td>{entry.model}</td>
+                        <td>
+                          <StatusBadge tone={entry.outcome === 'success' ? 'success' : 'error'}>
+                            {entry.outcome}
+                          </StatusBadge>
+                        </td>
+                        <td>{entry.latency_ms ?? '—'} ms</td>
+                        <td>
+                          {entry.prompt_tokens ?? '—'} / {entry.completion_tokens ?? '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </Card>
         </>

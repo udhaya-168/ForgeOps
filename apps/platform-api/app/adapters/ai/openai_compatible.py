@@ -1,14 +1,14 @@
 """OpenAI-compatible chat completions provider.
 
 Works with OpenAI and any server exposing the same ``/chat/completions``
-contract (for example vLLM gateways or hosted compatible endpoints).
+contract (for example compatible gateways).
 """
 
 from __future__ import annotations
 
 import httpx
 
-from .base import AiProvider, AiProviderError, AiReply, AiUsage
+from .base import AiProvider, AiProviderError, AiReply, AiUsage, check_response
 
 
 def _int_or_none(value: object) -> int | None:
@@ -30,11 +30,7 @@ class OpenAICompatibleProvider(AiProvider):
         }
 
         try:
-            async with httpx.AsyncClient(
-                timeout=self._timeout,
-                transport=self._transport,
-                follow_redirects=True,
-            ) as client:
+            async with self._client() as client:
                 response = await client.post(
                     f"{self._endpoint}/chat/completions",
                     json=payload,
@@ -49,14 +45,7 @@ class OpenAICompatibleProvider(AiProvider):
                 f"connection failed ({type(exc).__name__})"
             ) from None
 
-        if response.status_code == 401:
-            raise AiProviderError("provider rejected the API key (HTTP 401)")
-        if response.status_code == 403:
-            raise AiProviderError("provider denied access (HTTP 403)")
-        if response.status_code == 429:
-            raise AiProviderError("provider rate limit reached (HTTP 429)")
-        if response.status_code >= 400:
-            raise AiProviderError(f"provider error (HTTP {response.status_code})")
+        check_response(response)
 
         try:
             body = response.json()
