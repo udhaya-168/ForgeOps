@@ -42,11 +42,11 @@ honestly with the highest status actually earned.
 | WS10 AI provider integration | 20 | 15 | 0 | 5 |
 | WS11 Advanced engineering intelligence | 12 | 0 | 0 | 12 |
 | WS12 Authentication, security, governance | 20 | 11 | 7 | 2 |
-| WS13 UI/UX and responsive design | 14 | 10 | 2 | 2 |
+| WS13 UI/UX and responsive design | 14 | 11 | 1 | 2 |
 | WS14 Documentation and learning references | 11 | 1 | 6 | 4 |
 | WS15 Testing and integration validation | 23 | 10 | 10 | 3 |
 | WS16 Kubernetes readiness and migration | 16 | 0 | 2 | 14 |
-| **Total** | **236** | **79** | **72** | **85** |
+| **Total** | **236** | **80** | **71** | **85** |
 
 "In progress" includes rows at IMPLEMENTED, IN PROGRESS, TESTING, VERIFIED or
 DOCUMENTED but not yet COMPLETED. Counts are the baseline at M00 and are
@@ -92,7 +92,7 @@ recomputed whenever rows change.
 | MOD-17 | §8 MOD-17 | User Management module | IN PROGRESS | `UsersPage.tsx`, `routers/users.py` | `users.test.tsx` (5) | Admin-only, backend-enforced | `docs/platform-api.md` | PENDING | Six-role model, session management |
 | MOD-18 | §8 MOD-18 | Audit Logs module | COMPLETED | `AuditPage.tsx`, `routers/audit.py` | `audit.test.tsx` (2) | Admin-only, no secrets recorded | `docs/platform-api.md` | PASS (baseline) | Add pagination when volume grows |
 | MOD-19 | §8 MOD-19 | Settings module | IN PROGRESS | `SettingsPage.tsx`, `routers/settings.py` | `settings.test.tsx` (3) | Sanitized endpoints | `docs/ui-plan.md` | PENDING | Per-integration pages with connection states, AI provider page, Kubernetes section |
-| MOD-20 | §8 MOD-20 | Self-Service Developer Portal | NOT STARTED | - | - | - | missing | PENDING | Project registration, repo access, build trigger, pipeline status, deployment requests, environments, release history, docs, health |
+| MOD-20 | §8 MOD-20 | Self-Service Developer Portal | IN PROGRESS | `SelfServicePage.tsx`, `routers/self_service.py` | `test_self_service.py` (6), `self-service.test.tsx` (5) | Developer+ request, admin decision, audited | `docs/platform-api.md` | PENDING | Projects, environments, release history, pipeline status, docs, deployment request approval; build triggering pending a verified Jenkins run |
 
 ---
 
@@ -314,7 +314,7 @@ recomputed whenever rows change.
 
 | ID | Spec ref | Requirement | Status | Implementation location | Test evidence | Security verification | Documentation | Acceptance | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| UIX-01 | §11 | 20-entry structured sidebar | IN PROGRESS | `navigation.ts` (19 entries) | `shell.test.tsx` | n/a | `docs/ui-plan.md` | PENDING | Self-Service Portal missing |
+| UIX-01 | §11 | 20-entry structured sidebar | COMPLETED | `navigation.ts` (20 entries) | `shell.test.tsx`, `portal-smoke.test.tsx` | n/a | `docs/ui-plan.md` | PASS | Self-Service Portal entry added |
 | UIX-02 | §11 | Global search | COMPLETED | `Topbar.tsx` | `shell.test.tsx` | n/a | `docs/ui-plan.md` | PASS (baseline) | - |
 | UIX-03 | §11 | Breadcrumbs | COMPLETED | `Topbar.tsx` | Smoke tests | n/a | `docs/ui-plan.md` | PASS (baseline) | - |
 | UIX-04 | §11 | Notifications | NOT STARTED | - | - | - | missing | PENDING | - |
@@ -410,3 +410,4 @@ recomputed whenever rows change.
 | 2026-12-20 | M01 slice: AI provider config, encrypted keys, masked API, portal card | M01 |
 | 2026-12-20 | M01 complete: Anthropic/Gemini adapters, history endpoint + UI, isolation guard | M01 |
 | 2026-12-20 | M02 complete: Projects registry (CRUD, archive/restore, history) | M02 |
+| 2026-12-20 | M03: Self-Service Portal, deployment request workflow; 20th nav entry | M03 |

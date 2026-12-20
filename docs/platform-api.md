@@ -124,6 +124,23 @@ A broken upstream can never raise through the API and break the dashboard.
 - All three endpoints are read-only and require the `viewer` role. No scan
   execution, backup restore, or settings mutation is exposed.
 
+### Self-service portal (M03)
+
+- `GET /api/v1/self-service` (viewer+) returns the caller identity and role,
+  capability flags, registered projects with configuration health, the
+  environments in use, current blue-green routing plus the five latest release
+  events, Jenkins job status (`available: false` when Jenkins is unreachable),
+  the caller's deployment requests (all requests for administrators), and
+  documentation links.
+- `POST /api/v1/self-service/deployment-requests` (developer+) records a
+  pending request for a project; unknown or archived projects are rejected.
+- `PATCH /api/v1/self-service/deployment-requests/{id}` (admin) approves or
+  rejects a pending request and records the deciding administrator.
+- Approval records intent only: it never deploys. Execution stays with
+  `POST /api/v1/releases/deploy` (guarded actions).
+- Audit actions: `deployment.request`, `deployment.approved`,
+  `deployment.rejected`.
+
 ### Project registry (M02)
 
 - `GET /api/v1/projects` (viewer+) lists registered projects;
@@ -263,6 +280,10 @@ not invalidate an already-issued token.
 | GET | `/api/v1/security/status` | viewer+ | Gitleaks config counts and report metadata |
 | GET | `/api/v1/backup/runs` | viewer+ | Local backup inventory (`limit`) |
 | GET | `/api/v1/settings` | viewer+ | Non-secret runtime configuration |
+| GET | `/api/v1/self-service` | viewer+ | Portal summary for the caller |
+| GET | `/api/v1/self-service/deployment-requests` | viewer+ | Caller-scoped request list |
+| POST | `/api/v1/self-service/deployment-requests` | developer+ | Record a deployment request |
+| PATCH | `/api/v1/self-service/deployment-requests/{id}` | admin | Approve or reject a pending request |
 | GET | `/api/v1/projects` | viewer+ | Registered projects (`include_archived`) |
 | POST | `/api/v1/projects` | developer+ | Register a project |
 | GET | `/api/v1/projects/{id}` | viewer+ | One project |

@@ -216,6 +216,34 @@ const RESPONSES: Record<string, unknown> = {
       client_ip: '127.0.0.1',
     },
   ],
+  '/api/v1/self-service': {
+    user: { username: 'admin', role: 'admin' },
+    capabilities: { can_request_deployment: true, can_decide_deployment: true },
+    projects: [
+      {
+        id: 1,
+        name: 'ForgeOps Platform',
+        slug: 'forgeops-platform',
+        environment: 'local',
+        owner: 'platform-team',
+        health: 'configured',
+      },
+    ],
+    environments: ['local'],
+    release: {
+      current: {
+        available: true,
+        serving_upstream: 'api_green',
+        serving_port: 3000,
+        standby_upstream: 'api_blue',
+        standby_port: 3010,
+      },
+      recent: [],
+    },
+    pipelines: { available: true, jobs: [] },
+    deployment_requests: [],
+    documentation: [{ title: 'Platform overview', path: 'README.md' }],
+  },
   '/api/v1/projects': [
     {
       id: 1,
@@ -260,6 +288,7 @@ const RESPONSES: Record<string, unknown> = {
 const ROUTES = [
   { path: '/dashboard', heading: 'Dashboard', marker: 'Task API' },
   { path: '/projects', heading: 'Projects', marker: 'ForgeOps Platform' },
+  { path: '/self-service', heading: 'Self-Service Portal', marker: 'ForgeOps Platform' },
   { path: '/source-control', heading: 'Source Control', marker: 'local/ForgeOps' },
   { path: '/pipelines', heading: 'CI/CD Pipelines', marker: 'forgeops-pipeline' },
   { path: '/builds', heading: 'Build Management', marker: 'forgeops-pipeline' },

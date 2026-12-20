@@ -7,6 +7,7 @@ import { ModulePage } from './pages/ModulePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { LoginPage } from './pages/LoginPage';
 import { ProjectsPage } from './pages/ProjectsPage';
+import { SelfServicePage } from './pages/SelfServicePage';
 import { AlertsPage } from './pages/AlertsPage';
 import { MonitoringPage } from './pages/MonitoringPage';
 import { SourceControlPage } from './pages/SourceControlPage';
@@ -29,6 +30,7 @@ import { AUTH_EXPIRED_EVENT, getToken } from './lib/api';
 const implementedPaths = new Set([
   '/dashboard',
   '/projects',
+  '/self-service',
   '/alerts',
   '/monitoring',
   '/source-control',
@@ -77,6 +79,7 @@ export function App() {
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/projects" element={<ProjectsPage />} />
+        <Route path="/self-service" element={<SelfServicePage />} />
         <Route path="/alerts" element={<AlertsPage />} />
         <Route path="/monitoring" element={<MonitoringPage />} />
         <Route path="/source-control" element={<SourceControlPage />} />
