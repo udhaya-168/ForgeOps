@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, StrictBool, field_validator, model_validator
 
 Role = Literal["admin", "developer", "viewer"]
 ServiceState = Literal["up", "degraded", "down"]
@@ -112,3 +112,58 @@ class UserUpdateRequest(BaseModel):
                 "At least one of role, is_active, or password is required"
             )
         return self
+
+
+RELEASE_VERSION_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
+
+
+class DeployActionRequest(BaseModel):
+    confirm: StrictBool = False
+    version: str | None = Field(
+        default=None,
+        max_length=64,
+        pattern=RELEASE_VERSION_PATTERN,
+    )
+
+    @field_validator("version", mode="before")
+    @classmethod
+    def strip_version(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = value.strip()
+            return value or None
+        return value
+
+    @model_validator(mode="after")
+    def require_confirmation(self) -> "DeployActionRequest":
+        if self.confirm is not True:
+            raise ValueError("Explicit confirmation is required")
+        return self
+
+
+class RollbackActionRequest(BaseModel):
+    confirm: StrictBool = False
+
+    @model_validator(mode="after")
+    def require_confirmation(self) -> "RollbackActionRequest":
+        if self.confirm is not True:
+            raise ValueError("Explicit confirmation is required")
+        return self
+
+
+class ReleaseActionStatus(BaseModel):
+    enabled: bool
+    busy: bool
+    role: Role
+    deploy_script_available: bool
+    rollback_script_available: bool
+    can_deploy: bool
+    can_rollback: bool
+
+
+class ReleaseActionResponse(BaseModel):
+    action: Literal["deploy", "rollback"]
+    outcome: Literal["success", "failure"]
+    exit_code: int | None = None
+    duration_ms: int
+    target: str | None = None
+    detail: str

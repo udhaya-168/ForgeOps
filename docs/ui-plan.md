@@ -1,6 +1,6 @@
 # ForgeOps Developer Portal — UI/UX Plan
 
-Status: **In progress** (M3 dashboard wiring done; M4 Alerts slice done 2026-12-19; Phase 01.3 serves the built SPA and platform API through the Nginx runtime container; Phase 02.1 wires Users and Audit Logs; Phase 02.2 wires Registry, Deployment, Release Management, and Rollback; Phase 02.3 wires Security Center, Backup & Recovery, and Settings; all 18 module pages live read-only; 46 web tests passing).
+Status: **In progress** (M3 dashboard wiring done; M4 Alerts slice done 2026-12-19; Phase 01.3 serves the built SPA and platform API through the Nginx runtime container; Phase 02.1 wires Users and Audit Logs; Phase 02.2 wires Registry, Deployment, Release Management, and Rollback; Phase 02.3 wires Security Center, Backup & Recovery, and Settings; Phase 03.1 adds guarded deploy/rollback actions; all 18 module pages live; 54 web tests passing).
 
 ## 1. Audit result
 
@@ -90,7 +90,7 @@ Each page: title, description, actions, real data, loading/empty/error states.
 | M3 | Dashboard | **Done** — login, JWT storage, /api/v1/summary, real service/metric cards, Nginx /api proxy |
 | M4 | First module pages | **Done** — Alerts, Monitoring, Source Control, Pipelines, Builds, Logs wired to real APIs |
 | M5 | Remaining modules | **Done** — all 18 module pages live: Containers, Registry, Deployment, Release Management, Rollback, Security Center, Infrastructure, Backup & Recovery, Users, Audit Logs, Settings wired to real APIs |
-| M6 | Integration + hardening | Real actions (deploy/rollback with confirmations), RBAC tests |
+| M6 | Integration + hardening | **Done** — guarded deploy/rollback controls with developer/admin RBAC, explicit confirmation modals, status-aware enablement, safe feedback, and API audit records |
 | M7 | Responsive + testing | Both themes across all pages, no console errors, docs |
 
 ## 6. Resource estimate
@@ -158,3 +158,24 @@ Each page: title, description, actions, real data, loading/empty/error states.
 - Compose configuration validates with read-only mounts for `deployment/`,
   `containers/nginx/`, `security/`, and `backups/`; Gitleaks scan reported no
   leaks.
+
+## 12. Phase 03.1 verification (2026-12-20)
+
+- Platform API: 134 passed, 1 optional PostgreSQL integration test skipped.
+- Web: 54 passed across 16 test files; `tsc --noEmit && vite build` succeeded.
+- `/deployments` and `/rollback`: action controls appear only when the caller
+  has developer/admin role, actions are enabled, scripts are available, and no
+  action is in flight. Confirmation dialogs require an explicit checkbox; the
+  deploy dialog validates the optional version and the rollback dialog warns
+  about live traffic. Outcomes and API errors render as notices without
+  exposing script output; history reloads after each action.
+- Viewers and disabled runtimes see an explanatory notice instead of action
+  controls.
+- Backend tests cover 401/403 RBAC, strict boolean confirmation, version
+  validation, success/failure audit records, 409 single-flight conflicts, 503
+  disabled runtime, safe runner exceptions, script timeout/missing/non-executable
+  paths, and stdout/stderr non-disclosure.
+- Compose configuration validates with `FORGEOPS_ACTIONS_ENABLED=false` and
+  `nginx -t` passed; Gitleaks scan reported no leaks.
+- Live deploy/rollback scripts were not executed (stack stopped); execution was
+  verified through stub scripts and a fake runner.

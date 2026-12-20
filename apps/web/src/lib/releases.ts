@@ -26,6 +26,50 @@ export type ReleaseHistory = {
   events: ReleaseEvent[];
 };
 
+export type ReleaseActionStatus = {
+  enabled: boolean;
+  busy: boolean;
+  role: 'admin' | 'developer' | 'viewer';
+  deploy_script_available: boolean;
+  rollback_script_available: boolean;
+  can_deploy: boolean;
+  can_rollback: boolean;
+};
+
+export type ReleaseActionResponse = {
+  action: 'deploy' | 'rollback';
+  outcome: 'success' | 'failure';
+  exit_code: number | null;
+  duration_ms: number;
+  target: string | null;
+  detail: string;
+};
+
+export function actionUnavailableReason(
+  status: ReleaseActionStatus,
+  action: 'deploy' | 'rollback',
+): string | null {
+  if (!status.enabled) {
+    return 'Guarded release actions are disabled in this runtime. Enable FORGEOPS_ACTIONS_ENABLED on a host-run Platform API to allow them.';
+  }
+  if (status.role === 'viewer') {
+    return 'Developer or admin role is required to run release actions.';
+  }
+  const scriptAvailable =
+    action === 'deploy'
+      ? status.deploy_script_available
+      : status.rollback_script_available;
+  if (!scriptAvailable) {
+    return action === 'deploy'
+      ? 'Deploy script is not available or not executable.'
+      : 'Rollback script is not available or not executable.';
+  }
+  if (status.busy) {
+    return 'A release action is already in progress.';
+  }
+  return null;
+}
+
 export function formatReleaseTime(value: string): string {
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString();

@@ -60,3 +60,29 @@ def test_create_app_rejects_invalid_database_url(tmp_path):
     )
     with pytest.raises(RuntimeError, match="FORGEOPS_DATABASE_URL"):
         create_app(settings)
+
+
+def test_guarded_release_actions_default_to_disabled(tmp_path):
+    settings = make_settings(
+        database_path=tmp_path / "platform.db",
+        deploy_script_path=tmp_path / "deploy.sh",
+        rollback_script_path=tmp_path / "rollback.sh",
+    )
+
+    assert settings.actions_enabled is False
+    assert settings.action_timeout_seconds == 300
+
+
+def test_action_timeout_is_bounded(tmp_path):
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        make_settings(
+            database_path=tmp_path / "platform.db",
+            action_timeout_seconds=0,
+        )
+    with pytest.raises(ValidationError):
+        make_settings(
+            database_path=tmp_path / "platform.db",
+            action_timeout_seconds=3601,
+        )

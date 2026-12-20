@@ -85,6 +85,9 @@ services:
       FORGEOPS_NGINX_CONFIG_PATH: /app/containers/nginx/nginx.conf
       FORGEOPS_SECURITY_DIR: /app/security
       FORGEOPS_BACKUP_ROOT: /app/backups
+      # Guarded release actions stay off in Compose: repository mounts are
+      # read-only and the API image has no host Podman CLI or scripts runtime.
+      FORGEOPS_ACTIONS_ENABLED: "false"
     volumes:
       - /run/user/1000/podman/podman.sock:/run/podman/podman.sock
       - ../deployment:/app/deployment:ro
