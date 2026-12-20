@@ -213,6 +213,23 @@ which `App` handles by redirecting to `/login`.
   stack remains stopped; execution was verified with stub scripts and a fake
   runner.
 
+## M01 — AI provider key protection
+
+- Provider API keys are encrypted at rest with Fernet (AES + HMAC) in
+  `app/secrets.py`. The encryption key is derived with SHA-256 from
+  `FORGEOPS_AI_ENCRYPTION_SECRET` when provided, otherwise from
+  `FORGEOPS_JWT_SECRET` (mandatory, 32+ random characters).
+- API responses only expose `api_key_set` and a masked hint (`••••` plus the
+  last four characters). The database stores ciphertext plus that hint.
+- Keys are never logged and never sent to the browser. Tests use a canary key
+  and assert it is absent from responses, logs and the stored ciphertext.
+- Only administrators can read or change the configuration, including the
+  connection test.
+- Rotating the source secret invalidates existing ciphertext. Re-enter the key
+  in Settings → AI provider after rotation.
+- AI providers are external APIs only: no Ollama, local model server or GPU
+  inference is installed or required.
+
 ## Policies
 
 - **Secrets:** zero findings. Gitleaks uses its default rules plus a canary

@@ -39,14 +39,14 @@ honestly with the highest status actually earned.
 | WS07 DevSecOps and supply chain | 12 | 4 | 1 | 7 |
 | WS08 Monitoring, logging, alerting | 16 | 7 | 5 | 4 |
 | WS09 Backup and disaster recovery | 10 | 3 | 5 | 2 |
-| WS10 AI provider integration | 20 | 0 | 0 | 20 |
+| WS10 AI provider integration | 20 | 10 | 5 | 5 |
 | WS11 Advanced engineering intelligence | 12 | 0 | 0 | 12 |
 | WS12 Authentication, security, governance | 20 | 11 | 7 | 2 |
 | WS13 UI/UX and responsive design | 14 | 10 | 2 | 2 |
 | WS14 Documentation and learning references | 11 | 1 | 6 | 4 |
 | WS15 Testing and integration validation | 23 | 10 | 10 | 3 |
 | WS16 Kubernetes readiness and migration | 16 | 0 | 2 | 14 |
-| **Total** | **236** | **63** | **72** | **101** |
+| **Total** | **236** | **73** | **77** | **86** |
 
 "In progress" includes rows at IMPLEMENTED, IN PROGRESS, TESTING, VERIFIED or
 DOCUMENTED but not yet COMPLETED. Counts are the baseline at M00 and are
@@ -241,26 +241,26 @@ recomputed whenever rows change.
 
 | ID | Spec ref | Requirement | Status | Implementation location | Test evidence | Security verification | Documentation | Acceptance | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| AI-01 | §9 | Provider-adapter architecture (OpenAI, Anthropic, Gemini, OpenAI-compatible) | NOT STARTED | - | - | - | missing | PENDING | `app/adapters/ai/` with a common interface |
-| AI-02 | §9 | AI Provider Configuration page | NOT STARTED | - | - | - | missing | PENDING | Settings -> AI Provider |
-| AI-03 | §9 | Provider selection and endpoint/model fields | NOT STARTED | - | - | - | missing | PENDING | - |
-| AI-04 | §9 | API key entry and replacement | NOT STARTED | - | - | - | missing | PENDING | Write-only field |
-| AI-05 | §9 | Encrypted API key storage at rest | NOT STARTED | - | - | - | missing | PENDING | Document key-management design |
-| AI-06 | §9 | Never return full API keys to frontend | NOT STARTED | - | - | - | missing | PENDING | Masked display only |
-| AI-07 | §9 | Never log or expose keys | NOT STARTED | - | - | - | missing | PENDING | Test with a canary value |
-| AI-08 | §9 | Admin-only access to AI configuration | NOT STARTED | - | - | - | missing | PENDING | RBAC dependency |
-| AI-09 | §9 | Connection test | NOT STARTED | - | - | - | missing | PENDING | - |
-| AI-10 | §9 | Model test | NOT STARTED | - | - | - | missing | PENDING | - |
-| AI-11 | §9 | Enable/disable and request timeout | NOT STARTED | - | - | - | missing | PENDING | - |
-| AI-12 | §9 | Usage and token tracking | NOT STARTED | - | - | - | missing | PENDING | Persistence required |
-| AI-13 | §9 | Request and error history | NOT STARTED | - | - | - | missing | PENDING | - |
-| AI-14 | §9 | Rate-limit handling | NOT STARTED | - | - | - | missing | PENDING | Backoff + clear UI errors |
+| AI-01 | §9 | Provider-adapter architecture (OpenAI, Anthropic, Gemini, OpenAI-compatible) | IN PROGRESS | `app/adapters/ai/` | `test_ai_settings.py` | Key server-side only | `docs/platform-api.md` | PENDING | OpenAI-compatible adapter done; Anthropic and Gemini adapters pending |
+| AI-02 | §9 | AI Provider Configuration page | COMPLETED | `SettingsPage.tsx`, `routers/ai_settings.py` | `settings.test.tsx` | Admin-only | `docs/ui-plan.md`, `docs/platform-api.md` | PASS | Provider, endpoint, model, key, enable, timeout, masked hint |
+| AI-03 | §9 | Provider selection and endpoint/model fields | COMPLETED | `models.py`, `routers/ai_settings.py` | `test_ai_settings.py` | Endpoint validated, no embedded credentials | `docs/platform-api.md` | PASS | - |
+| AI-04 | §9 | API key entry and replacement | COMPLETED | `routers/ai_settings.py` | `test_key_is_kept_when_omitted_and_cleared_when_empty` | Write-only field | `docs/platform-api.md` | PASS | Replace by new value; empty string clears |
+| AI-05 | §9 | Encrypted API key storage at rest | COMPLETED | `app/secrets.py`, migration 002 | `test_saved_key_is_masked_and_encrypted_at_rest` | Fernet AES + HMAC | `docs/security.md` | PASS | Key derived from AI secret or JWT secret |
+| AI-06 | §9 | Never return full API keys to frontend | COMPLETED | `routers/ai_settings.py` | `test_saved_key_is_masked_and_encrypted_at_rest` | Masked hint only | `docs/platform-api.md` | PASS | - |
+| AI-07 | §9 | Never log or expose keys | COMPLETED | `routers/ai_settings.py` | Canary assertion in `test_saved_key_is_masked_and_encrypted_at_rest` | No key in responses/logs | `docs/security.md` | PASS | - |
+| AI-08 | §9 | Admin-only access to AI configuration | COMPLETED | `routers/ai_settings.py` | `test_ai_settings_are_admin_only` | 403 for developer/viewer | `docs/platform-api.md` | PASS | - |
+| AI-09 | §9 | Connection test | COMPLETED | `routers/ai_settings.py` | `test_connection_test_success...`, failure/timeout tests | Sanitized errors | `docs/platform-api.md` | PASS | - |
+| AI-10 | §9 | Model test | COMPLETED | `routers/ai_settings.py` | Reply model echoed and validated | n/a | `docs/platform-api.md` | PASS | Model test shares the connection-test endpoint |
+| AI-11 | §9 | Enable/disable and request timeout | COMPLETED | `models.py`, `routers/ai_settings.py` | `test_enabling_requires_a_stored_key`, invalid timeout | 1-120s bound | `docs/platform-api.md` | PASS | - |
+| AI-12 | §9 | Usage and token tracking | IN PROGRESS | `ai_request_log` table | Usage assertions in test file | No prompt content stored | `docs/platform-api.md` | PENDING | Token counts persisted; no usage view in the portal yet |
+| AI-13 | §9 | Request and error history | IN PROGRESS | `AiRepository.recent_requests` | Logged rows asserted | Sanitized detail only | `docs/platform-api.md` | PENDING | History stored; no UI history yet |
+| AI-14 | §9 | Rate-limit handling | IN PROGRESS | `adapters/ai/openai_compatible.py` | 401/403/429 mapping; timeout test | No provider body returned | `docs/platform-api.md` | PENDING | Clear 429 message; retry/backoff not implemented |
 | AI-15 | §9 A | Pipeline Intelligence | NOT STARTED | - | - | - | missing | PENDING | Explain failures, logs, tests |
 | AI-16 | §9 B | Change Impact Intelligence (AI explanation) | NOT STARTED | - | - | - | missing | PENDING | Deterministic analysis first (INT-01) |
 | AI-17 | §9 C | Release Intelligence | NOT STARTED | - | - | - | missing | PENDING | Evidence-based only |
 | AI-18 | §9 D | Deployment Safety Intelligence | NOT STARTED | - | - | - | missing | PENDING | - |
 | AI-19 | §9 E/F/G | Infrastructure, security report and knowledge assistant | NOT STARTED | - | - | - | missing | PENDING | Three features, tracked together here |
-| AI-20 | §9 | AI never executes sensitive operations; platform works without AI | NOT STARTED | - | - | - | missing | PENDING | Enforce via architecture + tests |
+| AI-20 | §9 | AI never executes sensitive operations; platform works without AI | IN PROGRESS | Adapter has no action-runner access | `test_platform_keeps_working_when_ai_is_unreachable` | AI cannot execute actions by design | `docs/security.md` | PENDING | Degradation tested; add an architectural guard test |
 
 ---
 
@@ -407,3 +407,4 @@ recomputed whenever rows change.
 | Date | Change | By |
 |---|---|---|
 | 2026-12-20 | Baseline created from the compliance report at `cbf6011` | M00 planning |
+| 2026-12-20 | M01 slice: AI provider config, encrypted keys, masked API, portal card | M01 |

@@ -225,6 +225,17 @@ const RESPONSES: Record<string, unknown> = {
     request_timeout_seconds: 3,
     integrations: [{ name: 'Gitea', endpoint: 'http://127.0.0.1:3001' }],
   },
+  '/api/v1/settings/ai': {
+    provider: 'openai-compatible',
+    endpoint: 'http://127.0.0.1:9999/v1',
+    model: 'test-model',
+    enabled: false,
+    timeout_seconds: 30,
+    api_key_set: false,
+    api_key_masked: null,
+    updated_at: null,
+    updated_by: null,
+  },
 };
 
 const ROUTES = [

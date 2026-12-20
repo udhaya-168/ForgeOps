@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, StrictBool, field_validator, model_validator
 
@@ -167,3 +168,58 @@ class ReleaseActionResponse(BaseModel):
     duration_ms: int
     target: str | None = None
     detail: str
+
+
+AI_PROVIDER = Literal["openai-compatible"]
+
+
+class AiConfigUpdate(BaseModel):
+    provider: AI_PROVIDER = "openai-compatible"
+    endpoint: str = Field(min_length=1, max_length=512)
+    model: str = Field(min_length=1, max_length=128)
+    api_key: str | None = Field(default=None, max_length=4096)
+    enabled: bool = False
+    timeout_seconds: int = Field(default=30, ge=1, le=120)
+
+    @field_validator("endpoint")
+    @classmethod
+    def validate_endpoint(cls, value: str) -> str:
+        value = value.strip().rstrip("/")
+        parsed = urlsplit(value)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise ValueError("endpoint must be an http(s) URL")
+        if parsed.username or parsed.password:
+            raise ValueError("endpoint must not embed credentials")
+        return value
+
+    @field_validator("model")
+    @classmethod
+    def strip_model(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("api_key", mode="before")
+    @classmethod
+    def strip_api_key(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class AiConfigOut(BaseModel):
+    provider: str
+    endpoint: str
+    model: str
+    enabled: bool
+    timeout_seconds: int
+    api_key_set: bool
+    api_key_masked: str | None = None
+    updated_at: str | None = None
+    updated_by: str | None = None
+
+
+class AiTestResponse(BaseModel):
+    ok: bool
+    provider: str
+    model: str
+    latency_ms: int
+    reply: str
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None

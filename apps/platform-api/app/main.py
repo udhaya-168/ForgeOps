@@ -17,6 +17,7 @@ from .config import Settings, get_settings
 from .db import Database
 from .repositories import UserRepository
 from .routers import (
+    ai_settings,
     alerts,
     audit,
     auth,
@@ -92,12 +93,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings.login_max_failures, settings.login_window_seconds
     )
     app.state.action_service = ActionService(settings)
+    # Tests inject an httpx transport here; production uses the default.
+    app.state.ai_transport = None
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
         allow_credentials=False,
-        allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
         expose_headers=["X-Request-ID"],
     )
@@ -138,6 +141,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(security.router)
     app.include_router(backup.router)
     app.include_router(settings_router.router)
+    app.include_router(ai_settings.router)
     app.include_router(infrastructure.router)
     app.include_router(audit.router)
     app.include_router(users.router)
