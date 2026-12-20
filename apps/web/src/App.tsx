@@ -16,6 +16,10 @@ import { ContainersPage } from './pages/ContainersPage';
 import { InfrastructurePage } from './pages/InfrastructurePage';
 import { UsersPage } from './pages/UsersPage';
 import { AuditPage } from './pages/AuditPage';
+import { RegistryPage } from './pages/RegistryPage';
+import { DeploymentsPage } from './pages/DeploymentsPage';
+import { ReleasesPage } from './pages/ReleasesPage';
+import { RollbackPage } from './pages/RollbackPage';
 import { AUTH_EXPIRED_EVENT, getToken } from './lib/api';
 
 const implementedPaths = new Set([
@@ -27,6 +31,10 @@ const implementedPaths = new Set([
   '/builds',
   '/logs',
   '/containers',
+  '/registry',
+  '/deployments',
+  '/releases',
+  '/rollback',
   '/infrastructure',
   '/users',
   '/audit',
@@ -67,6 +75,10 @@ export function App() {
         <Route path="/builds" element={<BuildsPage />} />
         <Route path="/logs" element={<LogsPage />} />
         <Route path="/containers" element={<ContainersPage />} />
+        <Route path="/registry" element={<RegistryPage />} />
+        <Route path="/deployments" element={<DeploymentsPage />} />
+        <Route path="/releases" element={<ReleasesPage />} />
+        <Route path="/rollback" element={<RollbackPage />} />
         <Route path="/infrastructure" element={<InfrastructurePage />} />
         <Route path="/users" element={<UsersPage />} />
         <Route path="/audit" element={<AuditPage />} />

@@ -134,7 +134,7 @@ See [AGENTS.md](AGENTS.md) for the full working rules and
 
 ### Getting started
 
-Current milestone: Phase 02.1 — User management and audit center.
+Current milestone: Phase 02.2 — Read-only registry, deployment, release, and rollback visibility.
 
 ### Local access
 
@@ -201,4 +201,7 @@ per AGENTS.md; the host remains Podman-first. Phase 01.1–01.4 hardening is
 complete (security baseline, platform database foundation, portal/Podman
 runtime, and CI baseline). Phase 02.1 adds admin-only user management (create,
 role/status changes, password reset) and audit-log filtering in the portal.
-K12 final documentation and interview prep is in progress.
+Phase 02.2 adds read-only Registry (local Podman image inventory), Deployment,
+Release Management, and Rollback views sourced from the blue-green release log
+and Nginx upstream configuration. K12 final documentation and interview prep
+is in progress.

@@ -81,8 +81,12 @@ services:
       FORGEOPS_PROMETHEUS_URL: http://127.0.0.1:9090
       FORGEOPS_LOKI_URL: http://127.0.0.1:3100
       FORGEOPS_ALERTMANAGER_URL: http://127.0.0.1:9093
+      FORGEOPS_RELEASE_LOG_PATH: /app/deployment/releases.log
+      FORGEOPS_NGINX_CONFIG_PATH: /app/containers/nginx/nginx.conf
     volumes:
       - /run/user/1000/podman/podman.sock:/run/podman/podman.sock
+      - ../deployment:/app/deployment:ro
+      - ./nginx:/app/containers/nginx:ro
     depends_on:
       - postgres
     healthcheck:

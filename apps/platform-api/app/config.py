@@ -73,6 +73,12 @@ class Settings(BaseSettings):
     alertmanager_url: str = "http://127.0.0.1:9093"
     podman_socket: Path = DEFAULT_PODMAN_SOCKET
 
+    # Local release metadata (read-only files; mounted in the container)
+    release_log_path: Path = BASE_DIR.parent.parent / "deployment" / "releases.log"
+    nginx_config_path: Path = (
+        BASE_DIR.parent.parent / "containers" / "nginx" / "nginx.conf"
+    )
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

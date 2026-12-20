@@ -9,6 +9,15 @@ import httpx
 from .base import AdapterUnavailable, ProbeResult, ServiceAdapter
 
 
+def _short_id(value: object) -> str:
+    if not isinstance(value, str):
+        return ""
+    normalized = value.strip()
+    if normalized.startswith("sha256:"):
+        normalized = normalized[len("sha256:") :]
+    return normalized[:12]
+
+
 class PodmanAdapter(ServiceAdapter):
     name = "podman"
 
@@ -87,3 +96,85 @@ class PodmanAdapter(ServiceAdapter):
             # running first, then name
             out.sort(key=lambda x: (0 if x["state"] == "running" else 1, x["name"]))
             return out
+
+    async def list_images(self) -> list[dict]:
+        """Return local image inventory with container usage, read-only."""
+
+        self._validate()
+        async with self._client() as client:
+            images_response = await client.get("/v4.0.0/libpod/images/json")
+            images_response.raise_for_status()
+            containers_response = await client.get(
+                "/v4.0.0/libpod/containers/json", params={"all": "true"}
+            )
+            containers_response.raise_for_status()
+            images = images_response.json()
+            containers = containers_response.json()
+
+        if not isinstance(images, list):
+            images = []
+        if not isinstance(containers, list):
+            containers = []
+
+        valid_ids = {
+            _short_id(image.get("Id"))
+            for image in images
+            if isinstance(image, dict) and _short_id(image.get("Id"))
+        }
+        tag_to_id: dict[str, str] = {}
+        for image in images:
+            if not isinstance(image, dict):
+                continue
+            short_id = _short_id(image.get("Id"))
+            if not short_id:
+                continue
+            for tag in image.get("RepoTags") or []:
+                if isinstance(tag, str) and tag:
+                    tag_to_id[tag] = short_id
+
+        usage: dict[str, int] = {}
+        for container in containers:
+            if not isinstance(container, dict):
+                continue
+            image_id = container.get("ImageID")
+            resolved = _short_id(image_id) if isinstance(image_id, str) else ""
+            if resolved not in valid_ids:
+                image_name = container.get("Image")
+                resolved = tag_to_id.get(image_name, "") if isinstance(image_name, str) else ""
+            if resolved in valid_ids:
+                usage[resolved] = usage.get(resolved, 0) + 1
+
+        out = []
+        for image in images:
+            if not isinstance(image, dict):
+                continue
+            short_id = _short_id(image.get("Id"))
+            if not short_id:
+                continue
+            tags = [
+                tag
+                for tag in (image.get("RepoTags") or [])
+                if isinstance(tag, str) and tag
+            ]
+            created = image.get("Created")
+            size = image.get("Size")
+            count = usage.get(short_id, 0)
+            out.append(
+                {
+                    "id": short_id,
+                    "tags": tags,
+                    "created": created if isinstance(created, int) else None,
+                    "size_bytes": size if isinstance(size, int) and size >= 0 else 0,
+                    "containers": count,
+                    "in_use": count > 0,
+                }
+            )
+
+        out.sort(
+            key=lambda item: (
+                0 if item["tags"] else 1,
+                item["tags"][0] if item["tags"] else "",
+                item["id"],
+            )
+        )
+        return out
