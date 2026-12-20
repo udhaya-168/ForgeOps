@@ -7,6 +7,7 @@ import pytest
 from app.config import Settings
 from app.db import DEFAULT_MIGRATIONS_DIR, Database, migration_files
 from app.repositories import AuditRepository, UserRepository
+from app.security import verify_password
 
 VALID_SECRET = "s" * 48
 VALID_PASSWORD = "strong-test-password"
@@ -162,6 +163,45 @@ def test_user_and_audit_repositories(tmp_path):
         assert [event["outcome"] for event in events] == ["success", "failure"]
         assert len(audits.list_events(action="auth.login")) == 2
         assert audits.list_events(action="auth.logout") == []
+    finally:
+        connection.close()
+
+
+def test_user_repository_updates_and_active_admin_count(tmp_path):
+    database = Database(make_settings(tmp_path))
+    database.migrate()
+    connection = database.connect()
+    try:
+        users = UserRepository(connection)
+        first_admin = users.create(
+            "admin-one", "admin-one-password", "admin", iterations=100_000
+        )
+        second_admin = users.create(
+            "admin-two", "admin-two-password", "admin", iterations=100_000
+        )
+
+        first_row = users.find_by_id(first_admin)
+        assert first_row["username"] == "admin-one"
+        assert first_row["created_at"]
+        assert first_row["last_login_at"] is None
+        assert users.find_by_id(999999) is None
+        assert users.count_active_admins() == 2
+        assert users.count_active_admins(exclude_user_id=second_admin) == 1
+
+        users.update(
+            second_admin,
+            role="viewer",
+            is_active=False,
+            password="changed-admin-password",
+            iterations=100_000,
+        )
+        updated = users.find_by_id(second_admin)
+        assert updated["role"] == "viewer"
+        assert updated["is_active"] == 0
+        stored = users.find_for_authentication("admin-two")
+        assert verify_password("changed-admin-password", stored["password_hash"])
+        assert not verify_password("admin-two-password", stored["password_hash"])
+        assert users.count_active_admins() == 1
     finally:
         connection.close()
 

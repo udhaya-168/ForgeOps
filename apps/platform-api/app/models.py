@@ -4,10 +4,14 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 Role = Literal["admin", "developer", "viewer"]
 ServiceState = Literal["up", "degraded", "down"]
+
+PASSWORD_MIN_LENGTH = 12
+PASSWORD_MAX_LENGTH = 256
+USERNAME_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]*$"
 
 
 class LoginRequest(BaseModel):
@@ -75,3 +79,36 @@ class UserSummary(BaseModel):
     is_active: bool
     created_at: str
     last_login_at: str | None = None
+
+
+class UserCreateRequest(BaseModel):
+    username: str = Field(min_length=3, max_length=64, pattern=USERNAME_PATTERN)
+    password: str = Field(
+        min_length=PASSWORD_MIN_LENGTH,
+        max_length=PASSWORD_MAX_LENGTH,
+    )
+    role: Role = "viewer"
+    is_active: bool = True
+
+    @field_validator("username", mode="before")
+    @classmethod
+    def strip_username(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class UserUpdateRequest(BaseModel):
+    role: Role | None = None
+    is_active: bool | None = None
+    password: str | None = Field(
+        default=None,
+        min_length=PASSWORD_MIN_LENGTH,
+        max_length=PASSWORD_MAX_LENGTH,
+    )
+
+    @model_validator(mode="after")
+    def require_at_least_one_change(self) -> "UserUpdateRequest":
+        if self.role is None and self.is_active is None and self.password is None:
+            raise ValueError(
+                "At least one of role, is_active, or password is required"
+            )
+        return self

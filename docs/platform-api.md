@@ -1,10 +1,10 @@
 # Platform API
 
-Status: **Phase 01.4 CI baseline applied** (2026-12-20). Earlier sections
-below describe the original Milestone 2 build; the endpoint matrix is being
-expanded in later phases. Current automated checks: 70 platform API tests on
-SQLite plus 1 optional PostgreSQL integration test (skipped unless
-`FORGEOPS_TEST_DATABASE_URL` is set).
+Status: **Phase 02.1 user management and audit center applied** (2026-12-20).
+Earlier sections below describe the original Milestone 2 build; the endpoint
+matrix and verified behaviour are expanded in later phases. Current automated
+checks: 83 platform API tests passed on SQLite plus 1 optional PostgreSQL
+integration test (skipped unless `FORGEOPS_TEST_DATABASE_URL` is set).
 
 ## 1. Purpose
 
@@ -15,9 +15,9 @@ entry point. It:
 - authenticates local users and issues short-lived JWTs,
 - enforces a three-level role hierarchy,
 - probes Gitea, Jenkins, Prometheus, Loki, Alertmanager and rootless Podman,
-- persists users and authentication audit events in PostgreSQL (or the SQLite
-  fallback used for local development and tests),
-- records authentication events in an audit trail.
+- persists users and authentication/user-management audit events in
+  PostgreSQL (or the SQLite fallback used for local development and tests),
+- records authentication and user-management events in an audit trail.
 
 The browser never receives Gitea or Jenkins credentials: only the API talks to
 them, server-side.
@@ -101,6 +101,26 @@ A broken upstream can never raise through the API and break the dashboard.
 Tokens are stateless: logout is a client-side token discard and the portal
 clears the token on sign-out or any API `401`. Revocation would need a token
 version or denylist, so a copied token remains valid until expiry.
+`get_current_user` reloads the user row on every request, so deactivation and
+role changes take effect immediately on the next request; password reset does
+not invalidate an already-issued token.
+
+### User management and audit center (Phase 02.1)
+
+- `GET /api/v1/users` lists local accounts for administrators.
+- `POST /api/v1/users` creates an account with role `admin`, `developer`, or
+  `viewer`. Usernames are trimmed, 3–64 characters using letters, digits,
+  `.`, `_`, or `-`, and unique case-insensitively. Passwords are 12–256
+  characters. Duplicate usernames return `409`.
+- `PATCH /api/v1/users/{id}` updates any combination of `role`, `is_active`,
+  and `password`. Empty updates and invalid values return `422`; unknown IDs
+  return `404`.
+- Safeguards reject attempts to demote or deactivate the last active
+  administrator or to demote/deactivate the caller's own account with `400`.
+- Audit actions `user.create` and `user.update` record actor, target, outcome,
+  client address, and a safe change summary (`role=...`, `active=...`,
+  `password reset`). Passwords and password hashes are never returned, logged,
+  or written to audit details.
 
 ## 4. Endpoints
 
@@ -114,6 +134,8 @@ version or denylist, so a copied token remains valid until expiry.
 | GET | `/api/v1/health` | viewer+ | All six probes at once |
 | GET | `/api/v1/health/{service}` | viewer+ | One probe |
 | GET | `/api/v1/users` | admin | Local user list |
+| POST | `/api/v1/users` | admin | Create local user |
+| PATCH | `/api/v1/users/{id}` | admin | Update role, active status, or password |
 | GET | `/api/v1/audit` | admin | Audit trail (`limit`, `action`) |
 | GET | `/docs` | public | OpenAPI UI (loopback only) |
 
@@ -137,7 +159,7 @@ Interactive docs: <http://127.0.0.1:8090/docs>.
 | `app/models.py` | Pydantic request/response models |
 | `app/adapters/` | One adapter per upstream plus the base class |
 | `app/routers/` | `auth`, `health`, `audit`, `users` routers |
-| `tests/` | 70 SQLite tests plus 1 optional PostgreSQL integration test |
+| `tests/` | 83 SQLite tests plus 1 optional PostgreSQL integration test |
 
 ## 6. Configuration
 
@@ -181,7 +203,7 @@ python3 -m venv .venv
 cp .env.example .env            # set the secrets above, then: chmod 600 .env
 
 .venv/bin/python -m app.migrate # optional: startup also applies migrations
-.venv/bin/pytest                # 70 tests; PostgreSQL integration test skipped by default
+.venv/bin/pytest                # 83 passed; PostgreSQL integration test skipped by default
 ```
 
 Start and inspect the local API from the repository root:
@@ -228,6 +250,20 @@ curl -s http://127.0.0.1:8090/api/v1/health \
 ```
 
 ## 8. Verified behaviour
+
+### Phase 02.1 verification (2026-12-20)
+
+| Check | Result |
+|---|---|
+| Platform API tests | 83 passed, 1 optional PostgreSQL integration test skipped |
+| Web tests and build | 29 passed; `tsc --noEmit && vite build` passed |
+| User creation | `201`; duplicate case-insensitive username `409`; validation `422`; no password/hash in response or audit |
+| User updates | Role, active status, and password reset `200`; unknown ID `404`; empty/invalid payload `422` |
+| RBAC | Viewer and developer receive `403` on create/update |
+| Lockout safeguards | Last active admin and self-demotion/deactivation rejected with `400`; other admin deactivation allowed |
+| Audit trail | `user.create` / `user.update` success and failure events; password reset audited as `password reset` only |
+| Portal | `/users` and `/audit` wired to live API with loading/empty/error states and mutation feedback |
+| Secret scan | Gitleaks repository scan reported no leaks; local gitignored `.env` files excluded |
 
 ### Phase 01.3 runtime verification (2026-12-20)
 
@@ -282,6 +318,9 @@ curl -s http://127.0.0.1:8090/api/v1/health \
 | `/readyz` returns `503` | PostgreSQL is stopped/unreachable or credentials in `FORGEOPS_DATABASE_URL` are wrong; check container and connection URL |
 | Migration fails midway | Fix the error and rerun; applied versions are recorded in `schema_migrations` and migration files are idempotent |
 | Tokens invalid after restart | `FORGEOPS_JWT_SECRET` changed or rotated |
+| `409 Username already exists` | Usernames are unique case-insensitively; choose another name |
+| `400 ... active administrator` / `... own role` | Lockout safeguard blocked demoting/deactivating the last admin or your own account |
+| `422` on user create/update | Check username format (3–64), password length (12–256), role value, and that the PATCH body is not empty |
 
 Logs: `/tmp/opencode/forgeops-platform-api.log`.
 
@@ -322,7 +361,24 @@ Each probe has a 3-second timeout and runs concurrently, so the aggregate
 returns within roughly the slowest probe. The hung service reports `down`;
 the other five still report their real state.
 
+**Beginner — Why block an administrator from deactivating themselves?**
+It prevents accidental lockout. The last active-admin safeguard additionally
+guarantees the system always has someone who can manage users.
+
+**Intermediate — How do you audit a password reset without leaking the password?**
+Record only the actor, target, action, outcome, and a constant summary such as
+`password reset`. Never put request bodies, passwords, or hashes into logs or
+audit rows.
+
+**Advanced — Why check active status and role in the database on every request?**
+JWTs are self-contained and could otherwise keep stale privileges after an
+admin demotes or deactivates a user. Reloading the account makes those changes
+effective immediately. Stateless JWTs still remain valid after a password
+reset until expiry, which is why token versioning or a denylist is a later
+hardening step.
+
 ## 11. Next milestone
 
-M3 wires the dashboard to this API: login screen, token storage, TanStack
-Query, real service cards and an Nginx `/api` proxy for the built SPA.
+M5 remaining operational modules: Registry, Deployment, Release, Rollback,
+Security, Backup, and Settings, followed by M6 integration/hardening (real
+actions with confirmations and RBAC coverage).

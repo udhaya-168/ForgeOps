@@ -1,6 +1,6 @@
 # ForgeOps Developer Portal — UI/UX Plan
 
-Status: **In progress** (M3 dashboard wiring done; M4 Alerts slice done 2026-12-19; Phase 01.3 serves the built SPA and platform API through the Nginx runtime container).
+Status: **In progress** (M3 dashboard wiring done; M4 Alerts slice done 2026-12-19; Phase 01.3 serves the built SPA and platform API through the Nginx runtime container; Phase 02.1 wires the Users and Audit Logs pages, 29 web tests passing).
 
 ## 1. Audit result
 
@@ -89,7 +89,7 @@ Each page: title, description, actions, real data, loading/empty/error states.
 | M2 | Platform API foundation | **Done** — FastAPI app, six adapters, JWT/RBAC login, audit trail; 27 tests, live health `up` |
 | M3 | Dashboard | **Done** — login, JWT storage, /api/v1/summary, real service/metric cards, Nginx /api proxy |
 | M4 | First module pages | **Done** — Alerts, Monitoring, Source Control, Pipelines, Builds, Logs wired to real APIs |
-| M5 | Remaining modules | **In progress** — Containers, Infrastructure live. Remaining: Registry, Deployment, Release, Rollback, Security, Backup, Users, Audit, Settings |
+| M5 | Remaining modules | **In progress** — Containers, Infrastructure, Users, Audit live. Remaining: Registry, Deployment, Release, Rollback, Security, Backup, Settings |
 | M6 | Integration + hardening | Real actions (deploy/rollback with confirmations), RBAC tests |
 | M7 | Responsive + testing | Both themes across all pages, no console errors, docs |
 
@@ -116,3 +116,16 @@ Each page: title, description, actions, real data, loading/empty/error states.
 1. Approve the stack (React + Vite + TypeScript, FastAPI platform API).
 2. Approve adding `apps/platform-api/` and `apps/web/` directories.
 3. Approve the M1 scope (design system + shell only).
+
+## 9. Phase 02.1 verification (2026-12-20)
+
+- Platform API: 83 passed, 1 optional PostgreSQL integration test skipped.
+- Web: 29 passed; `tsc --noEmit && vite build` succeeded.
+- `/users`: admin-only user table with create-user modal, role selector,
+  activate/deactivate confirmation, and password-reset modal; all mutations
+  call the real Platform API and render success/error feedback.
+- `/audit`: newest-first audit table with action filter, limit 100, refresh,
+  and loading/empty/error states.
+- Shared API helpers now support authenticated `POST` and `PATCH` plus
+  FastAPI validation-message extraction; tokens still live in localStorage
+  and `401` responses clear them centrally.

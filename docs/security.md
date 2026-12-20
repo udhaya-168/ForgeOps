@@ -106,6 +106,29 @@ which `App` handles by redirecting to `/login`.
   Trivy `CRITICAL` scans passed for `forgeops-task-api:0.1.0`,
   `forgeops-platform-api:0.1.0`, and `forgeops-portal:0.1.0`.
 
+## Phase 02.1 — User management and audit controls
+
+- User creation and updates are admin-only. Usernames are 3–64 characters
+  (letters, digits, `.`, `_`, `-`) and unique case-insensitively; duplicate
+  creation returns `409`. Passwords are 12–256 characters and hashed with the
+  existing PBKDF2-HMAC-SHA256 scheme before storage.
+- Responses, application logs, validation errors, and audit details never
+  contain plaintext passwords or password hashes. Password resets are audited
+  only as `password reset`.
+- `PATCH /api/v1/users/{id}` can change role, active status, and password.
+  The API refuses to demote or deactivate the last active administrator and
+  refuses to let an administrator demote or deactivate their own account.
+  Rejected attempts are recorded as `user.update` failures in the audit trail.
+- Deactivation and role changes take effect on the next request because
+  `get_current_user` reloads the user row from the database. Password reset
+  does not revoke already-issued stateless JWTs; token revocation would need a
+  token version or denylist in a later phase.
+- Phase 02.1 verification (2026-12-20): Platform API 83 passed with 1 optional
+  PostgreSQL test skipped, web 29 passed, the production Vite build succeeded,
+  and the Gitleaks repository scan reported no leaks. Tests cover create/update
+  flows, RBAC denials, duplicate conflicts, validation, last-admin/self-lockout
+  protection, and audit records without password leakage.
+
 ## Policies
 
 - **Secrets:** zero findings. Gitleaks uses its default rules plus a canary
