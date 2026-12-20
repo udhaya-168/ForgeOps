@@ -1,6 +1,6 @@
 # Platform API
 
-Status: **Phase 01.2 database foundation applied** (2026-12-20). Earlier sections
+Status: **Phase 01.4 CI baseline applied** (2026-12-20). Earlier sections
 below describe the original Milestone 2 build; the endpoint matrix is being
 expanded in later phases. Current automated checks: 70 platform API tests on
 SQLite plus 1 optional PostgreSQL integration test (skipped unless
@@ -228,6 +228,21 @@ curl -s http://127.0.0.1:8090/api/v1/health \
 ```
 
 ## 8. Verified behaviour
+
+### Phase 01.3 runtime verification (2026-12-20)
+
+| Check | Result |
+|---|---|
+| Platform API and web test suites | 70 passed / 1 skipped and 20 web tests passed |
+| Container images | `forgeops-platform-api:0.1.0` and `forgeops-portal:0.1.0` built |
+| Compose core stack | PostgreSQL, Task API, Platform API, and portal healthy |
+| Portal through Nginx | `/` and `/login` returned SPA HTML with security headers |
+| Platform API through Nginx | `/healthz` and `/readyz` returned 200 with `database: postgres` |
+| Auth/RBAC smoke test | Admin login, `/auth/me`, `/summary`, `/health/podman`, `/containers`, `/users`, and `/audit` returned 200 |
+| Podman socket | Non-root container UID 1000 read `/run/podman/podman.sock`; Podman 3.4.4 probe `up` |
+| Task API compatibility | `/health`, `/ready`, `/version`, `/metrics`, and Task CRUD through Nginx passed |
+| PostgreSQL migrations | `001_initial_schema` recorded; `users`, `audit_events`, and existing `tasks` table present |
+| Cleanup | Core containers stopped; ports 5432/3000/8090/8080 closed |
 
 ### Phase 01.2 verification (2026-12-20)
 

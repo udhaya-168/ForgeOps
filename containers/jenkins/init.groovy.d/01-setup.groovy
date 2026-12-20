@@ -22,6 +22,8 @@ def requiredEnv = [
     'GITEA_ADMIN_PASSWORD',
     'JENKINS_WEBHOOK_TOKEN',
     'POSTGRES_PASSWORD',
+    'FORGEOPS_JWT_SECRET',
+    'FORGEOPS_ADMIN_PASSWORD',
 ]
 requiredEnv.each { name ->
     if (!System.getenv(name)) {

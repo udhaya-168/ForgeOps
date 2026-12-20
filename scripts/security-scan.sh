@@ -16,15 +16,33 @@ TRIVY_IMAGE="docker.io/aquasec/trivy:0.77.0"
 
 scan_secrets() {
   local source="${TARGET:-${ROOT_DIR}}"
-  echo "==> Secret scan: ${source}"
+  local export_dir status=0
+  export_dir="$(mktemp -d "${TMPDIR:-/tmp}/forgeops-secret-scan.XXXXXX")"
+
+  echo "==> Secret scan: ${source} (tracked and non-ignored files)"
+  # Export only files Git would track so local gitignored secrets such as .env
+  # files are never mounted into the scanner container.
+  if git -C "${source}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    while IFS= read -r -d '' file; do
+      [[ -f "${source}/${file}" ]] || continue
+      mkdir -p "${export_dir}/$(dirname "${file}")"
+      cp -- "${source}/${file}" "${export_dir}/${file}"
+    done < <(git -C "${source}" ls-files -z --cached --others --exclude-standard)
+  else
+    cp -a "${source}/." "${export_dir}/"
+  fi
+
   podman run --rm \
-    -v "${source}:/scan" \
+    -v "${export_dir}:/scan:ro" \
     -v "${ROOT_DIR}/security/gitleaks.toml:/config/gitleaks.toml:ro" \
     -v "${REPORT_DIR}:/reports" \
     -w /scan \
     "${GITLEAKS_IMAGE}" \
     detect --source . --no-git --config /config/gitleaks.toml --redact \
-      --report-format json --report-path /reports/gitleaks-report.json
+      --report-format json --report-path /reports/gitleaks-report.json || status=$?
+
+  rm -rf "${export_dir}"
+  return "${status}"
 }
 
 scan_image() {
