@@ -57,7 +57,8 @@ volumes/
 
 # Deployment and backup artifacts
 deployment/*.log
-backups/
+backups/*
+!backups/.gitkeep
 
 # Ansible
 *.retry

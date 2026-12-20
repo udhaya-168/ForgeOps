@@ -15,7 +15,25 @@ from . import __version__
 from .config import Settings, get_settings
 from .db import Database
 from .repositories import UserRepository
-from .routers import alerts, audit, auth, containers, health, infrastructure, logs, monitoring, pipelines, registry, releases, source_control, summary, users
+from .routers import (
+    alerts,
+    audit,
+    auth,
+    backup,
+    containers,
+    health,
+    infrastructure,
+    logs,
+    monitoring,
+    pipelines,
+    registry,
+    releases,
+    security,
+    settings as settings_router,
+    source_control,
+    summary,
+    users,
+)
 from .security import LoginThrottle
 
 logger = logging.getLogger("forgeops.platform_api")
@@ -113,6 +131,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(containers.router)
     app.include_router(registry.router)
     app.include_router(releases.router)
+    app.include_router(security.router)
+    app.include_router(backup.router)
+    app.include_router(settings_router.router)
     app.include_router(infrastructure.router)
     app.include_router(audit.router)
     app.include_router(users.router)

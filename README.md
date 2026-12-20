@@ -134,7 +134,7 @@ See [AGENTS.md](AGENTS.md) for the full working rules and
 
 ### Getting started
 
-Current milestone: Phase 02.2 — Read-only registry, deployment, release, and rollback visibility.
+Current milestone: Phase 02.3 — Read-only security, backup, and settings visibility.
 
 ### Local access
 
@@ -203,5 +203,8 @@ runtime, and CI baseline). Phase 02.1 adds admin-only user management (create,
 role/status changes, password reset) and audit-log filtering in the portal.
 Phase 02.2 adds read-only Registry (local Podman image inventory), Deployment,
 Release Management, and Rollback views sourced from the blue-green release log
-and Nginx upstream configuration. K12 final documentation and interview prep
-is in progress.
+and Nginx upstream configuration. Phase 02.3 adds read-only Security Center
+(scan gate metadata), Backup & Recovery (local backup run inventory), and
+Settings (non-secret runtime configuration and theme selection), completing all
+18 portal module pages. K12 final documentation and interview prep is in
+progress.

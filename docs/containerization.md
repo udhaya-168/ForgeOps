@@ -81,9 +81,11 @@ Runtime details:
   `forgeops` PostgreSQL database, applies migrations at startup, and binds the
   rootless Podman socket at `/run/podman/podman.sock`. Compose uses
   `userns_mode: keep-id` so image UID 1000 matches the host user who owns the
-  socket. It also mounts `../deployment` and `./nginx` read-only at
-  `/app/deployment` and `/app/containers/nginx` so the read-only release and
-  rollback pages can read `releases.log` and the live Nginx upstream ports.
+  socket. It also mounts `../deployment`, `./nginx`, `../security`, and
+  `../backups` read-only at `/app/deployment`, `/app/containers/nginx`,
+  `/app/security`, and `/app/backups` so the read-only release, registry
+  visibility, security metadata, backup inventory, and settings pages can read
+  their configured inputs without write access.
 - **Portal:** the production bundle is built inside the image; Nginx serves it
   from `/usr/share/nginx/html` with `try_files ... /index.html`. Existing Task
   API routes remain proxied to `api_green`/`api_blue`, so

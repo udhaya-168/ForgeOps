@@ -79,6 +79,10 @@ class Settings(BaseSettings):
         BASE_DIR.parent.parent / "containers" / "nginx" / "nginx.conf"
     )
 
+    # Local security scan metadata and backup inventory (read-only)
+    security_dir: Path = BASE_DIR.parent.parent / "security"
+    backup_root: Path = BASE_DIR.parent.parent / "backups"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

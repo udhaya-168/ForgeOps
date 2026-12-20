@@ -20,6 +20,9 @@ import { RegistryPage } from './pages/RegistryPage';
 import { DeploymentsPage } from './pages/DeploymentsPage';
 import { ReleasesPage } from './pages/ReleasesPage';
 import { RollbackPage } from './pages/RollbackPage';
+import { SecurityPage } from './pages/SecurityPage';
+import { BackupPage } from './pages/BackupPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { AUTH_EXPIRED_EVENT, getToken } from './lib/api';
 
 const implementedPaths = new Set([
@@ -35,9 +38,12 @@ const implementedPaths = new Set([
   '/deployments',
   '/releases',
   '/rollback',
+  '/security',
   '/infrastructure',
+  '/backup',
   '/users',
   '/audit',
+  '/settings',
 ]);
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -79,9 +85,12 @@ export function App() {
         <Route path="/deployments" element={<DeploymentsPage />} />
         <Route path="/releases" element={<ReleasesPage />} />
         <Route path="/rollback" element={<RollbackPage />} />
+        <Route path="/security" element={<SecurityPage />} />
         <Route path="/infrastructure" element={<InfrastructurePage />} />
+        <Route path="/backup" element={<BackupPage />} />
         <Route path="/users" element={<UsersPage />} />
         <Route path="/audit" element={<AuditPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
         {allNavItems
           .filter((item) => !implementedPaths.has(item.path))
           .map((item) => (

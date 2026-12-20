@@ -79,8 +79,10 @@ which `App` handles by redirecting to `/login`.
   the same loopback entry point. Runtime credentials are not present in the
   static bundle.
 - `platform-api` runs as non-root UID 1000 and uses `userns_mode: keep-id` only
-  to access the rootless Podman socket mounted read/write; it is otherwise
-  bound to loopback and has no host mounts.
+  to access the rootless Podman socket mounted read/write; it is bound to
+  loopback. Later phases add read-only directory mounts for release metadata,
+  Nginx configuration, security reports, and backup inventory (see Phases 02.2
+  and 02.3).
 - `containers/.env` is gitignored, mode `600`, and loaded by
   `scripts/deploy-podman.sh`; `containers/.env.example` contains only empty
   placeholders. Both `.dockerignore` files exclude local env files from images.
@@ -147,6 +149,34 @@ which `App` handles by redirecting to `/login`.
 - Phase 02.2 verification (2026-12-20): Platform API 95 passed with 1 optional
   PostgreSQL test skipped, web 36 passed, production Vite build succeeded,
   Compose config validated, and the Gitleaks repository scan reported no leaks.
+
+## Phase 02.3 — Read-only security, backup and settings visibility
+
+- `GET /api/v1/security/status`, `GET /api/v1/backup/runs`, and
+  `GET /api/v1/settings` are read-only and require the `viewer` role. No scan
+  execution, backup/restore, or settings mutation is exposed.
+- Security endpoint returns only parsed configuration counts, the canary-rule
+  flag, and report metadata/counts. Gitleaks rule expressions, report entries,
+  vulnerable package details, and matched snippets never leave the server;
+  malformed reports become `invalid`, missing files are reported as `missing`,
+  and unreadable paths return `503`.
+- Backup inventory restricts reads to configured `FORGEOPS_BACKUP_ROOT` (not
+  request input), only considers timestamped `YYYYMMDDTHHMMSS` directories, and
+  ignores symlinked directories, manifests, and files. It returns file names,
+  counts, sizes, status, quiesce state, and branch/commit prefix; manifest
+  `host`/`user` fields are never returned. Contents stay gitignored except
+  `backups/.gitkeep`.
+- Settings endpoint returns non-secret runtime fields and an integration
+  endpoint map; URL userinfo, query strings, and fragments are stripped before
+  returning URLs. JWT secrets, admin passwords, adapter tokens, and database
+  URLs are never included.
+- Compose mounts `security/` and `backups/` read-only into the platform API at
+  `/app/security` and `/app/backups`.
+- Phase 02.3 verification (2026-12-20): Platform API 113 passed with 1 optional
+  PostgreSQL test skipped, web 46 passed, production Vite build succeeded,
+  Compose config validated with all read-only mounts, real security/backup
+  metadata parsed successfully, and the Gitleaks repository scan reported no
+  leaks.
 
 ## Policies
 

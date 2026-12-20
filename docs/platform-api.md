@@ -1,9 +1,9 @@
 # Platform API
 
-Status: **Phase 02.2 registry and release visibility applied** (2026-12-20).
+Status: **Phase 02.3 security, backup and settings visibility applied** (2026-12-20).
 Earlier sections below describe the original Milestone 2 build; the endpoint
 matrix and verified behaviour are expanded in later phases. Current automated
-checks: 95 platform API tests passed on SQLite plus 1 optional PostgreSQL
+checks: 113 platform API tests passed on SQLite plus 1 optional PostgreSQL
 integration test (skipped unless `FORGEOPS_TEST_DATABASE_URL` is set).
 
 ## 1. Purpose
@@ -19,7 +19,9 @@ entry point. It:
   PostgreSQL (or the SQLite fallback used for local development and tests),
 - records authentication and user-management events in an audit trail,
 - serves read-only local Podman image inventory and blue-green release/rollback
-  history from `deployment/releases.log` and Nginx upstream configuration.
+  history from `deployment/releases.log` and Nginx upstream configuration,
+- exposes read-only security scan metadata, local backup run inventory, and
+  non-secret runtime settings.
 
 The browser never receives Gitea or Jenkins credentials: only the API talks to
 them, server-side.
@@ -97,6 +99,29 @@ A broken upstream can never raise through the API and break the dashboard.
 - Both endpoints are read-only and require the `viewer` role. No deploy,
   rollback, or image-management action is exposed.
 
+### Security, backup and runtime visibility (Phase 02.3)
+
+- `GET /api/v1/security/status` parses `security/gitleaks.toml` for counts and
+  the canary flag (never rule expressions), and returns metadata for
+  `security/reports/gitleaks-report.json` and `trivy-report.json`: presence,
+  clean/findings/invalid/missing status, counts, artifact name, mtime, and
+  size. Report contents and findings are never returned. Malformed JSON is
+  reported as `invalid`; unreadable files return `503`.
+- `GET /api/v1/backup/runs` scans configured `backups/` for directories whose
+  names match `YYYYMMDDTHHMMSS`. It returns newest-first metadata from
+  `manifest.txt` and `SHA256SUMS`: status (`complete`/`partial`), quiesce flag,
+  branch, 12-character commit prefix, file names/count/size. Symlinked
+  directories, manifests, and files are ignored; manifest host/user values are
+  never returned. `limit` defaults to `50` (range `1–200`). A missing root
+  returns `available: false`; a non-directory or unreadable root returns `503`.
+- `GET /api/v1/settings` returns non-secret runtime values only: app name,
+  version, environment, database dialect, token TTL, request timeout, and an
+  integration endpoint map. Integration URLs have userinfo, query strings, and
+  fragments stripped before the response is built; tokens, passwords, JWT
+  secrets, and database URLs are never included.
+- All three endpoints are read-only and require the `viewer` role. No scan
+  execution, backup restore, or settings mutation is exposed.
+
 ## 3. Authentication and RBAC
 
 | Role | Rank | Can do |
@@ -154,6 +179,9 @@ not invalidate an already-issued token.
 | GET | `/api/v1/health/{service}` | viewer+ | One probe |
 | GET | `/api/v1/registry/images` | viewer+ | Local Podman image inventory |
 | GET | `/api/v1/releases` | viewer+ | Release/rollback history and current routing (`limit`) |
+| GET | `/api/v1/security/status` | viewer+ | Gitleaks config counts and report metadata |
+| GET | `/api/v1/backup/runs` | viewer+ | Local backup inventory (`limit`) |
+| GET | `/api/v1/settings` | viewer+ | Non-secret runtime configuration |
 | GET | `/api/v1/users` | admin | Local user list |
 | POST | `/api/v1/users` | admin | Create local user |
 | PATCH | `/api/v1/users/{id}` | admin | Update role, active status, or password |
@@ -179,8 +207,8 @@ Interactive docs: <http://127.0.0.1:8090/docs>.
 | `app/deps.py` | Request settings, DB connection, bearer auth, role checks |
 | `app/models.py` | Pydantic request/response models |
 | `app/adapters/` | One adapter per upstream plus the base class |
-| `app/routers/` | Auth, health, users, audit, registry, releases, and upstream read routers |
-| `tests/` | 95 SQLite tests plus 1 optional PostgreSQL integration test |
+| `app/routers/` | Auth, health, users, audit, registry, releases, security, backup, settings, and upstream read routers |
+| `tests/` | 113 SQLite tests plus 1 optional PostgreSQL integration test |
 
 ## 6. Configuration
 
@@ -206,6 +234,8 @@ Everything else has a loopback-friendly default. Notable variables:
 | `FORGEOPS_PODMAN_SOCKET` | `/run/user/<uid>/podman/podman.sock` | Rootless socket |
 | `FORGEOPS_RELEASE_LOG_PATH` | `deployment/releases.log` | Read-only release log; in Compose `/app/deployment/releases.log` |
 | `FORGEOPS_NGINX_CONFIG_PATH` | `containers/nginx/nginx.conf` | Read-only Nginx config for `api_green`/`api_blue` ports; in Compose `/app/containers/nginx/nginx.conf` |
+| `FORGEOPS_SECURITY_DIR` | `security` | Read-only scan config/reports directory; in Compose `/app/security` |
+| `FORGEOPS_BACKUP_ROOT` | `backups` | Read-only backup inventory root; in Compose `/app/backups` |
 
 `FORGEOPS_DATABASE_URL` may embed a password. Keep it in a git-ignored `.env`
 (mode `600`) or environment variable; the API logs only the database dialect,
@@ -226,7 +256,7 @@ python3 -m venv .venv
 cp .env.example .env            # set the secrets above, then: chmod 600 .env
 
 .venv/bin/python -m app.migrate # optional: startup also applies migrations
-.venv/bin/pytest                # 95 passed; PostgreSQL integration test skipped by default
+.venv/bin/pytest                # 113 passed; PostgreSQL integration test skipped by default
 ```
 
 Start and inspect the local API from the repository root:
@@ -273,6 +303,19 @@ curl -s http://127.0.0.1:8090/api/v1/health \
 ```
 
 ## 8. Verified behaviour
+
+### Phase 02.3 verification (2026-12-20)
+
+| Check | Result |
+|---|---|
+| Platform API tests | 113 passed, 1 optional PostgreSQL integration test skipped |
+| Web tests and build | 46 passed across 16 test files; `tsc --noEmit && vite build` passed |
+| Security metadata | Real `security/gitleaks.toml` parsed as 1 custom rule, 1 allowlist, canary enabled; real reports return `clean` with 0 findings and 0 vulnerabilities; viewer `200`, unauthenticated `401`, missing files `incomplete`, malformed report `invalid`, unreadable file `503`, report contents absent from response |
+| Backup inventory | Real `backups/20261219T215424` returned as `complete`, quiesced, 7 files/573399 bytes, branch `main`, commit `8dcbde9271cd`; tests cover newest-first sorting, `limit` validation, partial runs, symlink exclusion, missing root unavailable state, non-directory root `503` |
+| Runtime settings | Viewer receives app/version/environment/dialect/TTL/timeout and sanitized integration endpoints; URL userinfo/query/fragment stripped; secret keys and values absent; unauthenticated `401` |
+| Portal | `/security`, `/backup`, `/settings` wired to live APIs with loading/empty/error states and a scoped Settings theme selector; no scan/restore/settings mutations |
+| Container config | `podman-compose config` validated with read-only deployment, nginx, security, and backups directory mounts |
+| Secret scan | Gitleaks repository scan reported no leaks |
 
 ### Phase 02.2 verification (2026-12-20)
 
@@ -360,6 +403,12 @@ curl -s http://127.0.0.1:8090/api/v1/health \
 | `/api/v1/registry/images` returns `502` | Rootless Podman socket missing/inaccessible; check `FORGEOPS_PODMAN_SOCKET` and container UID mapping |
 | Release pages show `unavailable` or empty history | `FORGEOPS_RELEASE_LOG_PATH` or `FORGEOPS_NGINX_CONFIG_PATH` missing/not mounted; check Compose read-only mounts and log line format |
 | `503` from `/api/v1/releases` | Configured release path exists but cannot be read (permissions or directory instead of file) |
+| `/api/v1/security/status` returns `incomplete` | Gitleaks config or report files missing/corrupt; run `./scripts/security-scan.sh` and check `security/reports/` |
+| `/api/v1/security/status` returns `503` | Configured `FORGEOPS_SECURITY_DIR` file exists but cannot be read (permissions or directory instead of file) |
+| Backup page says `Backup directory unavailable` | `FORGEOPS_BACKUP_ROOT` (or Compose `/app/backups`) missing or not mounted read-only |
+| Backup page shows no runs | No `YYYYMMDDTHHMMSS` directories under the backup root, or manifests are unreadable; check `scripts/backup.sh` output |
+| `503` from `/api/v1/backup/runs` | Configured backup root is not a directory or cannot be read |
+| Integration URL missing query/userinfo | Expected: `/api/v1/settings` intentionally strips URL userinfo, query strings, and fragments so credentials never reach the browser |
 
 Logs: `/tmp/opencode/forgeops-platform-api.log`.
 
@@ -438,8 +487,30 @@ next to the actual current `api_green`/`api_blue` ports.
 `containers/nginx/nginx.conf`. The portal shows an honest empty history instead
 of a 500 error.
 
+**Beginner — Why return only counts from security reports instead of the raw JSON?**
+Trivy and Gitleaks reports can include file paths, rule matches, and snippets
+that may contain sensitive data. The portal only needs gate status and counts,
+so the API parses the reports server-side and returns safe metadata.
+
+**Intermediate — Why ignore symlinked backup manifests and files?**
+The backup root is operator-controlled, but a symlink could point outside it
+and leak file metadata from elsewhere on the host. Skipping symlinks keeps the
+inventory confined to regular files inside the timestamped run directory.
+
+**Advanced — Why strip URL userinfo, query strings, and fragments in `/api/v1/settings`?**
+Operators sometimes embed credentials or tokens in upstream URLs
+(`https://user:pass@host/...` or `?token=...`). Even though these are config
+values, returning them to a browser would expose secrets. Reducing URLs to
+scheme, host/port, and path keeps the Settings view useful without leaking
+credentials.
+
+**Scenario — A backup run fails midway. How does the portal represent it?**
+The directory still matches the run-ID pattern but is missing `manifest.txt`
+or `SHA256SUMS`; `GET /api/v1/backup/runs` marks it `partial` so the operator
+can see it needs inspection rather than assuming it is restorable. The portal
+never executes restore actions.
+
 ## 11. Next milestone
 
-M5 remaining operational modules: Security, Backup, and Settings, followed by
-M6 integration/hardening (real deploy/rollback actions with confirmations,
-RBAC coverage, and audit records).
+M6 integration and hardening: guarded deploy/rollback actions with confirmations
+and audit records, expanded RBAC coverage, and remaining portal polish.
