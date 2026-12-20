@@ -140,6 +140,14 @@ const RESPONSES: Record<string, unknown> = {
     can_deploy: true,
     can_rollback: true,
   },
+  '/api/v1/backup/restic/status': {
+    available: false,
+    repository_configured: false,
+    password_file_configured: false,
+    snapshots: [],
+    error: 'restic is not installed',
+  },
+  '/api/v1/backup/restic/runs': [],
   '/api/v1/security/findings': [],
   '/api/v1/security/tools': [],
   '/api/v1/security/status': {

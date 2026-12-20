@@ -519,3 +519,39 @@ class SupplyChainArtifactOut(BaseModel):
     detail: str | None = None
     created_by: str
     created_at: str
+
+
+RESTIC_SNAPSHOT_PATTERN = r"^[0-9a-f]{4,64}$"
+
+
+class ResticRestorePlanRequest(BaseModel):
+    snapshot_id: str = Field(
+        min_length=4, max_length=64, pattern=RESTIC_SNAPSHOT_PATTERN
+    )
+    target: str = Field(min_length=1, max_length=512)
+
+    @field_validator("snapshot_id", "target", mode="before")
+    @classmethod
+    def strip_fields(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class ResticRestoreRequest(ResticRestorePlanRequest):
+    confirm: StrictBool = False
+
+    @model_validator(mode="after")
+    def require_confirmation(self) -> "ResticRestoreRequest":
+        if self.confirm is not True:
+            raise ValueError("Explicit confirmation is required")
+        return self
+
+
+class ResticRunOut(BaseModel):
+    id: int
+    kind: str
+    snapshot_id: str | None = None
+    target: str | None = None
+    outcome: str
+    detail: str | None = None
+    actor: str
+    created_at: str

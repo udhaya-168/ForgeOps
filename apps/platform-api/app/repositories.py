@@ -763,3 +763,38 @@ class SupplyChainArtifactRepository:
             """,
             (limit,),
         ).fetchall()
+
+
+class ResticRunRepository:
+    """History of Restic backup, check and restore operations."""
+
+    def __init__(self, connection: Connection) -> None:
+        self._connection = connection
+
+    def create(
+        self,
+        *,
+        kind: str,
+        snapshot_id: str | None,
+        target: str | None,
+        outcome: str,
+        detail: str | None,
+        actor: str,
+    ) -> int:
+        row = self._connection.execute(
+            """
+            INSERT INTO restic_runs (
+                kind, snapshot_id, target, outcome, detail, actor, created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            RETURNING id
+            """,
+            (kind, snapshot_id, target, outcome, detail, actor, utc_now()),
+        ).fetchone()
+        self._connection.commit()
+        return int(row["id"])
+
+    def list_all(self, *, limit: int = 20) -> list[Any]:
+        return self._connection.execute(
+            "SELECT * FROM restic_runs ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()

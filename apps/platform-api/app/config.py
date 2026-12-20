@@ -98,6 +98,21 @@ class Settings(BaseSettings):
     cosign_public_key_path: Path | None = None
     tool_timeout_seconds: int = Field(default=60, ge=5, le=600)
 
+    # Restic backup and recovery (external binary; never simulated)
+    restic_path: str = "restic"
+    restic_repository: str = ""
+    restic_password_file: Path | None = None
+    restic_backup_paths: str = ""
+    restic_restore_root: Path = BASE_DIR / "data" / "restore"
+
+    @property
+    def restic_backup_path_list(self) -> list[str]:
+        return [
+            item.strip()
+            for item in self.restic_backup_paths.split(",")
+            if item.strip()
+        ]
+
     # Guarded release actions. Disabled by default; intended for a host-run API
     # with access to the repository scripts and rootless Podman.
     actions_enabled: bool = False

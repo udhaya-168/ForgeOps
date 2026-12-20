@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import { App } from '../App';
@@ -50,6 +50,39 @@ function jsonResponse(body: unknown, status = 200): Response {
   } as Response;
 }
 
+const RESTIC_STATUS = {
+  available: false,
+  repository_configured: false,
+  password_file_configured: false,
+  snapshots: [],
+  error: 'restic is not installed',
+};
+
+function mockBackup(
+  inventory: unknown,
+  inventoryStatus = 200,
+  resticStatus: unknown = RESTIC_STATUS,
+  runs: unknown = [],
+) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = new URL(String(input), 'http://localhost');
+    const method = init?.method ?? 'GET';
+    if (url.pathname === '/api/v1/backup/runs') {
+      return jsonResponse(inventory, inventoryStatus);
+    }
+    if (url.pathname === '/api/v1/backup/restic/status') {
+      return jsonResponse(resticStatus);
+    }
+    if (url.pathname === '/api/v1/backup/restic/runs' && method === 'GET') {
+      return jsonResponse(runs);
+    }
+    if (url.pathname.startsWith('/api/v1/backup/restic/') && method === 'POST') {
+      return jsonResponse({ ok: true, detail: 'stub result' });
+    }
+    throw new Error(`Unexpected request: ${method} ${url.pathname}`);
+  });
+}
+
 function renderBackup() {
   setToken('test-token');
   return render(
@@ -67,9 +100,7 @@ beforeEach(() => {
 });
 
 test('renders backup runs with status, git metadata and file summaries', async () => {
-  const fetchMock = vi
-    .spyOn(globalThis, 'fetch')
-    .mockResolvedValue(jsonResponse(INVENTORY));
+  const fetchMock = mockBackup(INVENTORY);
 
   renderBackup();
 
@@ -90,9 +121,7 @@ test('renders backup runs with status, git metadata and file summaries', async (
 });
 
 test('shows an empty state when no backup runs exist', async () => {
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-    jsonResponse({ available: true, total: 0, runs: [] }),
-  );
+  mockBackup({ available: true, total: 0, runs: [] });
 
   renderBackup();
 
@@ -101,9 +130,7 @@ test('shows an empty state when no backup runs exist', async () => {
 });
 
 test('shows an unavailable state when the backup root is missing', async () => {
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-    jsonResponse({ available: false, total: 0, runs: [] }),
-  );
+  mockBackup({ available: false, total: 0, runs: [] });
 
   renderBackup();
 
@@ -114,13 +141,89 @@ test('shows an unavailable state when the backup root is missing', async () => {
 });
 
 test('shows the API error when backup inventory fails', async () => {
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-    jsonResponse({ detail: 'Backup data unavailable: PermissionError' }, 503),
-  );
+  mockBackup({ detail: 'Backup data unavailable: PermissionError' }, 503);
 
   renderBackup();
 
   expect(
     await screen.findByText('Backup data unavailable: PermissionError'),
   ).toBeInTheDocument();
+});
+
+
+test('renders restic status, snapshots and run history', async () => {
+  mockBackup(
+    INVENTORY,
+    200,
+    {
+      available: true,
+      repository_configured: true,
+      password_file_configured: true,
+      snapshots: [
+        {
+          id: 'abc123',
+          short_id: 'abc123',
+          time: '2026-12-20T00:00:00Z',
+          paths: ['/data'],
+          hostname: 'host',
+          tags: [],
+        },
+      ],
+      error: null,
+    },
+    [
+      {
+        id: 1,
+        kind: 'backup',
+        snapshot_id: null,
+        target: '/data',
+        outcome: 'success',
+        detail: 'snapshot saved',
+        actor: 'admin',
+        created_at: '2026-12-20T00:00:00+00:00',
+      },
+    ],
+  );
+
+  renderBackup();
+
+  expect(await screen.findByText('restic available')).toBeInTheDocument();
+  expect(screen.getByText('abc123')).toBeInTheDocument();
+  expect(screen.getByText('snapshot saved')).toBeInTheDocument();
+});
+
+test('restores a snapshot only after explicit confirmation', async () => {
+  const fetchMock = mockBackup(INVENTORY);
+  renderBackup();
+  await screen.findByText('backup root available');
+
+  fireEvent.change(screen.getByLabelText('Snapshot ID'), {
+    target: { value: 'abc123' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Restore snapshot' }));
+
+  expect(
+    screen.getByText(/Restore abc123 into drill\?/),
+  ).toBeInTheDocument();
+  const postBefore = fetchMock.mock.calls.filter(
+    ([url]) => String(url) === '/api/v1/backup/restic/restore',
+  );
+  expect(postBefore).toHaveLength(0);
+
+  fireEvent.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Restore' }),
+  );
+
+  await waitFor(() => {
+    const restoreCall = fetchMock.mock.calls.find(
+      ([url, init]) =>
+        String(url) === '/api/v1/backup/restic/restore' && init?.method === 'POST',
+    );
+    expect(restoreCall).toBeDefined();
+    expect(JSON.parse(String(restoreCall![1]!.body))).toEqual({
+      snapshot_id: 'abc123',
+      target: 'drill',
+      confirm: true,
+    });
+  });
 });
