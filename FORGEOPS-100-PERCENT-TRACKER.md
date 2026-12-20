@@ -40,13 +40,13 @@ honestly with the highest status actually earned.
 | WS08 Monitoring, logging, alerting | 16 | 8 | 5 | 3 |
 | WS09 Backup and disaster recovery | 10 | 4 | 6 | 0 |
 | WS10 AI provider integration | 20 | 15 | 0 | 5 |
-| WS11 Advanced engineering intelligence | 12 | 1 | 0 | 11 |
+| WS11 Advanced engineering intelligence | 12 | 2 | 0 | 10 |
 | WS12 Authentication, security, governance | 20 | 11 | 7 | 2 |
 | WS13 UI/UX and responsive design | 14 | 11 | 1 | 2 |
 | WS14 Documentation and learning references | 11 | 1 | 6 | 4 |
 | WS15 Testing and integration validation | 23 | 10 | 10 | 3 |
 | WS16 Kubernetes readiness and migration | 16 | 0 | 2 | 14 |
-| **Total** | **236** | **94** | **73** | **69** |
+| **Total** | **236** | **95** | **73** | **68** |
 
 "In progress" includes rows at IMPLEMENTED, IN PROGRESS, TESTING, VERIFIED or
 DOCUMENTED but not yet COMPLETED. Counts are the baseline at M00 and are
@@ -277,7 +277,7 @@ recomputed whenever rows change.
 | INT-07 | §10.7 | Environment Drift Detection | NOT STARTED | - | - | - | missing | PENDING | Never auto-remediate |
 | INT-08 | §10.8 | Failure Replay Laboratory | NOT STARTED | - | - | - | missing | PENDING | Sanitized evidence capture |
 | INT-09 | §10.9 | Engineering Memory System | NOT STARTED | - | - | - | missing | PENDING | Confirmed vs suggested separation |
-| INT-10 | §10.10 | Resource-Aware DevOps Engine | NOT STARTED | - | - | - | missing | PENDING | Fits the 2C/4T, 16 GB host |
+| INT-10 | §10.10 | Resource-Aware DevOps Engine | COMPLETED | `services/resources.py`, `routers/intelligence.py` | `test_intelligence.py` (4), `self-service.test.tsx` | Read-only host metrics | `docs/platform-api.md` | PASS | Deterministic thresholds with reasons; blocks requests when exhausted |
 | INT-11 | §10.11 | Engineering Sandbox | NOT STARTED | - | - | - | missing | PENDING | Isolated; no host failure injection |
 | INT-12 | §10.12 | SafeOps Intelligence Engine | NOT STARTED | - | - | - | missing | PENDING | Umbrella with approval + verification |
 
@@ -416,3 +416,4 @@ recomputed whenever rows change.
 | 2026-12-20 | M06: supply-chain tool status, SBOM/signature integration, findings | M06 |
 | 2026-12-20 | M07: Restic runner, status/snapshots, backup/check, bounded admin restore | M07 |
 | 2026-12-20 | M08 slice 1: logs time-range selection | M08 |
+| 2026-12-20 | M09 slice 1: resource-aware readiness assessment | M09 |

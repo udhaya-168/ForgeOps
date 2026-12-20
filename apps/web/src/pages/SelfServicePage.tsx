@@ -43,6 +43,18 @@ type DeploymentRequest = {
   decision_note: string | null;
 };
 
+type ResourceAssessment = {
+  level: 'ok' | 'warning' | 'blocked';
+  reasons: string[];
+  metrics: {
+    cpu_count: number;
+    load_1: number;
+    memory_percent: number;
+    disk_percent: number;
+  };
+  can_schedule: boolean;
+};
+
 type Summary = {
   user: { username: string; role: string };
   capabilities: { can_request_deployment: boolean; can_decide_deployment: boolean };
@@ -91,6 +103,7 @@ function formatDate(value: string): string {
 export function SelfServicePage() {
   const navigate = useNavigate();
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [resources, setResources] = useState<ResourceAssessment | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [projectId, setProjectId] = useState('');
@@ -121,9 +134,20 @@ export function SelfServicePage() {
     }
   }, [navigate]);
 
+  const loadResources = useCallback(async () => {
+    try {
+      setResources(
+        await apiGet<ResourceAssessment>('/api/v1/intelligence/resources'),
+      );
+    } catch {
+      setResources(null);
+    }
+  }, []);
+
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadResources();
+  }, [load, loadResources]);
 
   const submitRequest = async (event: FormEvent) => {
     event.preventDefault();
@@ -269,7 +293,11 @@ export function SelfServicePage() {
                     <Button
                       type="submit"
                       variant="primary"
-                      disabled={busy || !projectId}
+                      disabled={
+                        busy ||
+                        !projectId ||
+                        resources?.can_schedule === false
+                      }
                     >
                       Submit request
                     </Button>
@@ -279,6 +307,50 @@ export function SelfServicePage() {
                 <div className="notice">
                   Your role can view the portal but cannot request deployments.
                 </div>
+              )}
+            </Card>
+
+            <Card
+              title="Resource readiness"
+              subtitle="Measured host capacity before scheduling more work."
+            >
+              {resources === null ? (
+                <EmptyState
+                  title="No resource data"
+                  description="The platform API did not return a resource assessment."
+                />
+              ) : (
+                <>
+                  <div className="filter-bar">
+                    <StatusBadge
+                      tone={
+                        resources.level === 'ok'
+                          ? 'success'
+                          : resources.level === 'warning'
+                            ? 'warning'
+                            : 'error'
+                      }
+                    >
+                      {resources.level}
+                    </StatusBadge>
+                    <span className="muted small">
+                      {resources.can_schedule ? 'Scheduling allowed' : 'Scheduling blocked'}
+                    </span>
+                  </div>
+                  {(resources.reasons?.length ?? 0) > 0 && (
+                    <ul className="service-list">
+                      {resources.reasons?.map((reason) => (
+                        <li key={reason}>{reason}</li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="muted small">
+                    Load {resources.metrics?.load_1 ?? '—'} · Memory{' '}
+                    {resources.metrics?.memory_percent ?? '—'}% · Disk{' '}
+                    {resources.metrics?.disk_percent ?? '—'}% ·{' '}
+                    {resources.metrics?.cpu_count ?? '—'} cores
+                  </p>
+                </>
               )}
             </Card>
 

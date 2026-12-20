@@ -257,6 +257,14 @@ A broken upstream can never raise through the API and break the dashboard.
   from the mandatory `FORGEOPS_JWT_SECRET`. Rotating the source secret requires
   re-entering stored keys.
 
+### Intelligence: resource readiness (M09 slice)
+
+- `GET /api/v1/intelligence/resources` (viewer+) returns a deterministic
+  `ok`/`warning`/`blocked` assessment with the measured load, memory, disk and
+  CPU count. Blocking thresholds: memory or disk >= 90%, load >= 1.5x cores.
+  The Self-Service Portal disables deployment requests while scheduling is
+  blocked.
+
 ### Guarded release actions (Phase 03.1)
 
 - `GET /api/v1/releases/actions` (viewer+) reports `enabled`, `busy`, the
