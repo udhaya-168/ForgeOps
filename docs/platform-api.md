@@ -124,6 +124,23 @@ A broken upstream can never raise through the API and break the dashboard.
 - All three endpoints are read-only and require the `viewer` role. No scan
   execution, backup restore, or settings mutation is exposed.
 
+### OCI registry (M04)
+
+- The local distribution registry runs at `127.0.0.1:5000` with a persistent
+  volume (`forgeops-registry-data`); it is loopback-only and unauthenticated by
+  design on this single-user host.
+- `GET /api/v1/registry/repositories` (viewer+) lists repositories.
+- `GET /api/v1/registry/repositories/{repository}/tags` and
+  `.../tags/{tag}` (viewer+) return tags and manifest metadata (digest, media
+  type, size, layer count/bytes, created timestamp from the config blob).
+- `POST /api/v1/registry/promotions` (developer+) copies a manifest to a target
+  repository/tag server-side; an existing target is refused unless
+  `overwrite=true`. Audited as `registry.promote`.
+- `GET /api/v1/registry/cleanup-proposals` (viewer+) lists superseded tags that
+  no local image references. It is proposal-only: deletion is not exposed.
+- Client workflow: `podman tag <image> 127.0.0.1:5000/<repository>:<tag>` then
+  `podman push --tls-verify=false 127.0.0.1:5000/<repository>:<tag>`.
+
 ### Self-service portal (M03)
 
 - `GET /api/v1/self-service` (viewer+) returns the caller identity and role,
@@ -280,6 +297,11 @@ not invalidate an already-issued token.
 | GET | `/api/v1/security/status` | viewer+ | Gitleaks config counts and report metadata |
 | GET | `/api/v1/backup/runs` | viewer+ | Local backup inventory (`limit`) |
 | GET | `/api/v1/settings` | viewer+ | Non-secret runtime configuration |
+| GET | `/api/v1/registry/repositories` | viewer+ | Registry repositories |
+| GET | `/api/v1/registry/repositories/{repo}/tags` | viewer+ | Tags for a repository |
+| GET | `/api/v1/registry/repositories/{repo}/tags/{tag}` | viewer+ | Manifest metadata |
+| POST | `/api/v1/registry/promotions` | developer+ | Promote a manifest to another repository/tag |
+| GET | `/api/v1/registry/cleanup-proposals` | viewer+ | Proposal-only cleanup list |
 | GET | `/api/v1/self-service` | viewer+ | Portal summary for the caller |
 | GET | `/api/v1/self-service/deployment-requests` | viewer+ | Caller-scoped request list |
 | POST | `/api/v1/self-service/deployment-requests` | developer+ | Record a deployment request |

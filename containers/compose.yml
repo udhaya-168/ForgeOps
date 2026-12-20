@@ -124,5 +124,18 @@ services:
       start_period: 20s
       retries: 5
 
+  registry:
+    image: docker.io/library/registry:2
+    container_name: forgeops-registry
+    network_mode: host
+    environment:
+      # Loopback only, matching the rest of the platform.
+      REGISTRY_HTTP_ADDR: 127.0.0.1:5000
+      REGISTRY_STORAGE_FILESYSTEM_ROOTDIRECTORY: /var/lib/registry
+    volumes:
+      - forgeops-registry-data:/var/lib/registry
+    restart: unless-stopped
+
 volumes:
   forgeops-postgres-data:
+  forgeops-registry-data:

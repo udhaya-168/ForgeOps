@@ -72,6 +72,7 @@ class Settings(BaseSettings):
     prometheus_url: str = "http://127.0.0.1:9090"
     loki_url: str = "http://127.0.0.1:3100"
     alertmanager_url: str = "http://127.0.0.1:9093"
+    registry_url: str = "http://127.0.0.1:5000"
     podman_socket: Path = DEFAULT_PODMAN_SOCKET
 
     # Local release metadata (read-only files; mounted in the container)
