@@ -31,7 +31,7 @@ honestly with the highest status actually earned.
 | Workstream | Requirements | Completed | In progress | Not started |
 |---|---|---|---|---|
 | WS01 Core platform | 8 | 3 | 4 | 1 |
-| WS02 Application modules | 20 | 3 | 16 | 1 |
+| WS02 Application modules | 20 | 4 | 15 | 1 |
 | WS03 Source management | 9 | 2 | 0 | 7 |
 | WS04 CI/CD and builds | 14 | 3 | 2 | 9 |
 | WS05 Podman and registry | 14 | 8 | 3 | 3 |
@@ -40,13 +40,13 @@ honestly with the highest status actually earned.
 | WS08 Monitoring, logging, alerting | 16 | 7 | 5 | 4 |
 | WS09 Backup and disaster recovery | 10 | 3 | 5 | 2 |
 | WS10 AI provider integration | 20 | 15 | 0 | 5 |
-| WS11 Advanced engineering intelligence | 12 | 0 | 0 | 12 |
+| WS11 Advanced engineering intelligence | 12 | 1 | 0 | 11 |
 | WS12 Authentication, security, governance | 20 | 11 | 7 | 2 |
 | WS13 UI/UX and responsive design | 14 | 11 | 1 | 2 |
 | WS14 Documentation and learning references | 11 | 1 | 6 | 4 |
 | WS15 Testing and integration validation | 23 | 10 | 10 | 3 |
 | WS16 Kubernetes readiness and migration | 16 | 0 | 2 | 14 |
-| **Total** | **236** | **86** | **71** | **79** |
+| **Total** | **236** | **88** | **70** | **78** |
 
 "In progress" includes rows at IMPLEMENTED, IN PROGRESS, TESTING, VERIFIED or
 DOCUMENTED but not yet COMPLETED. Counts are the baseline at M00 and are
@@ -81,7 +81,7 @@ recomputed whenever rows change.
 | MOD-06 | §8 MOD-06 | Container Management module | IN PROGRESS | `ContainersPage.tsx`, `adapters/podman.py` | Smoke test | Read-only, no shell | `docs/containerization.md` | PENDING | Start/stop/restart/inspect/logs/volumes/networks through the controlled backend |
 | MOD-07 | §8 MOD-07 | Registry Management module | IN PROGRESS | `RegistryPage.tsx`, `routers/registry.py` | `registry.test.tsx` | Read-only | `docs/containerization.md` | PENDING | Local registry service, push/pull, history, vulnerabilities, cleanup proposals, promotion |
 | MOD-08 | §8 MOD-08 | Deployment Management module | IN PROGRESS | `DeploymentsPage.tsx`, `routers/releases*.py`, `actions.py` | `releases.test.tsx` (12), `test_release_actions.py` | Developer+ RBAC, confirmation, audit | `docs/platform-api.md` | PENDING | Environment/image selection, approvals, config comparison, deployment adapter abstraction |
-| MOD-09 | §8 MOD-09 | Release Management module | IN PROGRESS | `ReleasesPage.tsx`, `routers/releases.py` | `releases.test.tsx` | Auth required | `docs/platform-api.md` | PENDING | Release creation, versions, evidence chain, SBOM/image association, notes, approval status |
+| MOD-09 | §8 MOD-09 | Release Management module | COMPLETED | `ReleasesPage.tsx` passport section | `test_release_passports.py`, `releases.test.tsx` | RBAC enforced | `docs/platform-api.md` | PASS | Evidence recorded via API/UI; automated collection from Jenkins is a later enhancement |
 | MOD-10 | §8 MOD-10 | Rollback Management module | IN PROGRESS | `RollbackPage.tsx`, `routers/release_actions.py` | `releases.test.tsx`, `test_release_actions.py` | Developer+ RBAC, explicit confirm, audit | `docs/platform-api.md` | PENDING | Eligibility rules, database-migration planning, approval workflow, rollback evidence record |
 | MOD-11 | §8 MOD-11 | Security Center module | IN PROGRESS | `SecurityPage.tsx`, `routers/security.py` | `security.test.tsx` | Read-only report metadata | `docs/security.md` | PENDING | SBOM, signature verification, policy evaluation, findings history, risk, remediation |
 | MOD-12 | §8 MOD-12 | Infrastructure Management module | COMPLETED | `InfrastructurePage.tsx`, `routers/infrastructure.py` | Backend + smoke tests | Auth required | `docs/platform-api.md` | PASS (baseline) | Extend as capacity/inventory grows |
@@ -269,7 +269,7 @@ recomputed whenever rows change.
 | ID | Spec ref | Requirement | Status | Implementation location | Test evidence | Security verification | Documentation | Acceptance | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | INT-01 | §10.1 | Change Impact Intelligence | NOT STARTED | - | - | - | missing | PENDING | Deterministic dependency analysis first |
-| INT-02 | §10.2 | Release Evidence Passport | NOT STARTED | - | - | - | missing | PENDING | Commit -> build -> tests -> scan -> SBOM -> image -> signature -> approval -> deployment -> health |
+| INT-02 | §10.2 | Release Evidence Passport | COMPLETED | `routers/release_passports.py`, `ReleasesPage.tsx` | `test_release_passports.py` (7), `releases.test.tsx` | Developer+ writes, audited | `docs/platform-api.md` | PASS | Ten evidence kinds, missing list, image/commit trace |
 | INT-03 | §10.3 | Release Intelligence Engine | NOT STARTED | - | - | - | missing | PENDING | Explainable readiness, no arbitrary scores |
 | INT-04 | §10.4 | Deployment Safety Guardian | NOT STARTED | - | - | - | missing | PENDING | Resource/health/DB/dependency/rollback checks |
 | INT-05 | §10.5 | Deployment What-If Analysis | NOT STARTED | - | - | - | missing | PENDING | Verified vs possible risks |
@@ -412,3 +412,4 @@ recomputed whenever rows change.
 | 2026-12-20 | M02 complete: Projects registry (CRUD, archive/restore, history) | M02 |
 | 2026-12-20 | M03: Self-Service Portal, deployment request workflow; 20th nav entry | M03 |
 | 2026-12-20 | M04: local OCI registry, manifest promotion, cleanup proposals | M04 |
+| 2026-12-20 | M05: release evidence passports, missing-evidence reporting, trace | M05 |

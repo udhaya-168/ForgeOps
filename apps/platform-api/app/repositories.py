@@ -485,3 +485,147 @@ class DeploymentRequestRepository:
             (status, decided_by, note or None, utc_now(), request_id),
         )
         self._connection.commit()
+
+
+class ReleasePassportRepository:
+    """Release evidence passports and their per-kind evidence rows."""
+
+    def __init__(self, connection: Connection) -> None:
+        self._connection = connection
+
+    def create(
+        self,
+        *,
+        version: str,
+        project_id: int | None,
+        commit_sha: str,
+        image: str,
+        notes: str,
+        created_by: str,
+    ) -> int:
+        now = utc_now()
+        row = self._connection.execute(
+            """
+            INSERT INTO release_passports (
+                version, project_id, commit_sha, image, notes, created_by,
+                created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            RETURNING id
+            """,
+            (
+                version,
+                project_id,
+                commit_sha or None,
+                image or None,
+                notes,
+                created_by,
+                now,
+                now,
+            ),
+        ).fetchone()
+        self._connection.commit()
+        return int(row["id"])
+
+    def find_by_id(self, passport_id: int) -> Any:
+        return self._connection.execute(
+            """
+            SELECT p.*, pr.name AS project_name
+            FROM release_passports p
+            LEFT JOIN projects pr ON pr.id = p.project_id
+            WHERE p.id = ?
+            """,
+            (passport_id,),
+        ).fetchone()
+
+    def find_by_version(self, version: str) -> Any:
+        return self._connection.execute(
+            "SELECT id FROM release_passports WHERE version = ?", (version,)
+        ).fetchone()
+
+    def list_all(self, *, limit: int = 50) -> list[Any]:
+        return self._connection.execute(
+            """
+            SELECT p.*, pr.name AS project_name
+            FROM release_passports p
+            LEFT JOIN projects pr ON pr.id = p.project_id
+            ORDER BY p.id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+    def search(self, *, image: str = "", commit_sha: str = "") -> list[Any]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if image:
+            clauses.append("p.image = ?")
+            params.append(image)
+        if commit_sha:
+            clauses.append("p.commit_sha = ?")
+            params.append(commit_sha)
+        if not clauses:
+            return []
+        return self._connection.execute(
+            """
+            SELECT p.*, pr.name AS project_name
+            FROM release_passports p
+            LEFT JOIN projects pr ON pr.id = p.project_id
+            WHERE """
+            + " OR ".join(clauses)
+            + " ORDER BY p.id DESC LIMIT 50",
+            params,
+        ).fetchall()
+
+    def evidence_for(self, passport_id: int) -> list[Any]:
+        return self._connection.execute(
+            """
+            SELECT kind, status, reference, detail, recorded_by, recorded_at
+            FROM release_evidence
+            WHERE passport_id = ?
+            ORDER BY kind
+            """,
+            (passport_id,),
+        ).fetchall()
+
+    def upsert_evidence(
+        self,
+        passport_id: int,
+        *,
+        kind: str,
+        status: str,
+        reference: str,
+        detail: str,
+        recorded_by: str,
+    ) -> None:
+        now = utc_now()
+        existing = self._connection.execute(
+            "SELECT id FROM release_evidence WHERE passport_id = ? AND kind = ?",
+            (passport_id, kind),
+        ).fetchone()
+        if existing is None:
+            self._connection.execute(
+                """
+                INSERT INTO release_evidence (
+                    passport_id, kind, status, reference, detail,
+                    recorded_by, recorded_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (passport_id, kind, status, reference or None, detail or None, recorded_by, now),
+            )
+        else:
+            self._connection.execute(
+                """
+                UPDATE release_evidence
+                SET status = ?, reference = ?, detail = ?, recorded_by = ?,
+                    recorded_at = ?
+                WHERE id = ?
+                """,
+                (status, reference or None, detail or None, recorded_by, now, existing["id"]),
+            )
+        self._connection.execute(
+            "UPDATE release_passports SET updated_at = ? WHERE id = ?",
+            (now, passport_id),
+        )
+        self._connection.commit()

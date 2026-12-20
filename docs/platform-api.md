@@ -124,6 +124,23 @@ A broken upstream can never raise through the API and break the dashboard.
 - All three endpoints are read-only and require the `viewer` role. No scan
   execution, backup restore, or settings mutation is exposed.
 
+### Release evidence passports (M05)
+
+- `GET /api/v1/releases/passports` (viewer+) lists passports with their
+  evidence and a `missing` list; `GET .../{id}` returns one.
+- `POST /api/v1/releases/passports` (developer+) creates a passport for a
+  version with an optional project, commit, image and notes. Versions are
+  unique (409 on duplicates).
+- `PUT .../{id}/evidence/{kind}` (developer+) records or replaces one of the
+  ten evidence kinds (`commit`, `build`, `tests`, `security_scan`, `sbom`,
+  `image`, `signature`, `approval`, `deployment`, `health_verification`) with
+  a status (`present`, `missing`, `failed`), reference and detail. Anything
+  not `present` is reported as missing; nothing is inferred.
+- `GET /api/v1/releases/passports/trace?image=...&commit_sha=...` (viewer+)
+  returns matching passports plus deployment events from the release log for
+  the same image.
+- Audit actions: `release.passport.create`, `release.passport.evidence`.
+
 ### OCI registry (M04)
 
 - The local distribution registry runs at `127.0.0.1:5000` with a persistent
@@ -297,6 +314,11 @@ not invalidate an already-issued token.
 | GET | `/api/v1/security/status` | viewer+ | Gitleaks config counts and report metadata |
 | GET | `/api/v1/backup/runs` | viewer+ | Local backup inventory (`limit`) |
 | GET | `/api/v1/settings` | viewer+ | Non-secret runtime configuration |
+| GET | `/api/v1/releases/passports` | viewer+ | Release evidence passports |
+| POST | `/api/v1/releases/passports` | developer+ | Create a passport |
+| GET | `/api/v1/releases/passports/{id}` | viewer+ | Passport with evidence and missing list |
+| PUT | `/api/v1/releases/passports/{id}/evidence/{kind}` | developer+ | Record or replace evidence |
+| GET | `/api/v1/releases/passports/trace` | viewer+ | Passports and deployments by image/commit |
 | GET | `/api/v1/registry/repositories` | viewer+ | Registry repositories |
 | GET | `/api/v1/registry/repositories/{repo}/tags` | viewer+ | Tags for a repository |
 | GET | `/api/v1/registry/repositories/{repo}/tags/{tag}` | viewer+ | Manifest metadata |

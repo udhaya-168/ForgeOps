@@ -385,3 +385,83 @@ class DeploymentRequestOut(BaseModel):
     updated_at: str
     decided_by: str | None
     decision_note: str | None
+
+
+EVIDENCE_KINDS = (
+    "commit",
+    "build",
+    "tests",
+    "security_scan",
+    "sbom",
+    "image",
+    "signature",
+    "approval",
+    "deployment",
+    "health_verification",
+)
+EvidenceKind = Literal[
+    "commit",
+    "build",
+    "tests",
+    "security_scan",
+    "sbom",
+    "image",
+    "signature",
+    "approval",
+    "deployment",
+    "health_verification",
+]
+
+
+class ReleasePassportCreate(BaseModel):
+    version: str = Field(
+        min_length=1, max_length=64, pattern=RELEASE_VERSION_PATTERN
+    )
+    project_id: int | None = Field(default=None, gt=0)
+    commit_sha: str = Field(default="", max_length=64)
+    image: str = Field(default="", max_length=255)
+    notes: str = Field(default="", max_length=2000)
+
+    @field_validator(
+        "version", "commit_sha", "image", "notes", mode="before"
+    )
+    @classmethod
+    def strip_fields(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class ReleaseEvidenceUpsert(BaseModel):
+    status: Literal["present", "missing", "failed"] = "present"
+    reference: str = Field(default="", max_length=255)
+    detail: str = Field(default="", max_length=500)
+
+    @field_validator("reference", "detail", mode="before")
+    @classmethod
+    def strip_fields(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class ReleaseEvidenceOut(BaseModel):
+    kind: str
+    status: str
+    reference: str | None = None
+    detail: str | None = None
+    recorded_by: str
+    recorded_at: str
+
+
+class ReleasePassportOut(BaseModel):
+    id: int
+    version: str
+    project_id: int | None = None
+    project_name: str | None = None
+    commit_sha: str | None = None
+    image: str | None = None
+    notes: str
+    created_by: str
+    created_at: str
+    updated_at: str
+    evidence: list[ReleaseEvidenceOut] = Field(default_factory=list)
+    present: int = 0
+    required: int = len(EVIDENCE_KINDS)
+    missing: list[str] = Field(default_factory=list)
