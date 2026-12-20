@@ -201,3 +201,17 @@ Each page: title, description, actions, real data, loading/empty/error states.
   `nginx -t` passed; Gitleaks scan reported no leaks.
 - Live deploy/rollback scripts were not executed (stack stopped); execution was
   verified through stub scripts and a fake runner.
+
+## Interview preparation
+
+**Beginner:** Why did the sidebar become a drawer on small screens?
+**Answer:** Narrow viewports cannot fit the full navigation rail, so below 860px the sidebar is fixed off-canvas behind a hamburger button; the toggle button is hidden on mobile because the drawer itself provides navigation.
+
+**Intermediate:** Why do summary grids use `minmax(min(180px, 100%), 1fr)`?
+**Answer:** The `min()` fallback lets grids collapse to one column on very narrow screens instead of overflowing the viewport; it keeps auto-fit behaviour on wider screens.
+
+**Advanced:** Why do modals get `max-height`, `overflow-y: auto` on the body, and `flex-shrink: 0` on the header/footer?
+**Answer:** A flex column constrains the dialog to the viewport height, while only the body scrolls; fixed header/footer keep the title and actions visible.
+
+**Scenario:** A route renders but the console shows a React Router future-flag warning in tests. What is the fix?
+**Answer:** Opt in early with the `future={{ v7_startTransition: true, v7_relativeSplatPath: true }}` prop on `MemoryRouter`/`BrowserRouter` (or the router under test) so tests do not warn and the app matches the v7 behaviour.
