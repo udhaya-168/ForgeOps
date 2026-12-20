@@ -37,7 +37,7 @@ honestly with the highest status actually earned.
 | WS05 Podman and registry | 14 | 8 | 3 | 3 |
 | WS06 Deployment and rollback | 17 | 5 | 9 | 3 |
 | WS07 DevSecOps and supply chain | 12 | 8 | 3 | 1 |
-| WS08 Monitoring, logging, alerting | 16 | 7 | 5 | 4 |
+| WS08 Monitoring, logging, alerting | 16 | 8 | 5 | 3 |
 | WS09 Backup and disaster recovery | 10 | 4 | 6 | 0 |
 | WS10 AI provider integration | 20 | 15 | 0 | 5 |
 | WS11 Advanced engineering intelligence | 12 | 1 | 0 | 11 |
@@ -46,7 +46,7 @@ honestly with the highest status actually earned.
 | WS14 Documentation and learning references | 11 | 1 | 6 | 4 |
 | WS15 Testing and integration validation | 23 | 10 | 10 | 3 |
 | WS16 Kubernetes readiness and migration | 16 | 0 | 2 | 14 |
-| **Total** | **236** | **93** | **73** | **70** |
+| **Total** | **236** | **94** | **73** | **69** |
 
 "In progress" includes rows at IMPLEMENTED, IN PROGRESS, TESTING, VERIFIED or
 DOCUMENTED but not yet COMPLETED. Counts are the baseline at M00 and are
@@ -208,7 +208,7 @@ recomputed whenever rows change.
 | OBS-05 | §8 MOD-13 | Historical metrics and charts | NOT STARTED | - | - | - | missing | PENDING | Prometheus range queries + UI |
 | OBS-06 | §8 MOD-14 | Loki + Promtail collection | COMPLETED | Monitoring compose | Live `:3100/ready` 200 | n/a | `docs/logging.md` | PASS (baseline) | - |
 | OBS-07 | §8 MOD-14 | Log search in portal | COMPLETED | `LogsPage.tsx`, `adapters/loki.py` | `logs.test.tsx` | Auth required | `docs/logging.md` | PASS (baseline) | - |
-| OBS-08 | §8 MOD-14 | Time-range selection | NOT STARTED | Fixed last 1h | - | - | `docs/logging.md` | PENDING | - |
+| OBS-08 | §8 MOD-14 | Time-range selection | COMPLETED | `LogsPage.tsx`, `routers/logs.py`, `adapters/loki.py` | `logs.test.tsx`, `test_logs.py` | Bounded 5-1440 minutes | `docs/logging.md` | PASS | Time range selectable and validated |
 | OBS-09 | §8 MOD-14 | Access controls on sensitive logs | IN PROGRESS | Any authenticated role can query | - | Coarse | `docs/logging.md` | PENDING | Decide per-role log visibility |
 | OBS-10 | §8 MOD-14 | Secret redaction in logs | IN PROGRESS | Collector/config level only | - | Partial | `docs/logging.md` | PENDING | Document and test redaction |
 | OBS-11 | §8 MOD-15 | Alertmanager integration | COMPLETED | `adapters/alertmanager.py` | `alerts.test.tsx` | Auth required | `docs/alerting.md` | PASS (baseline) | - |
@@ -415,3 +415,4 @@ recomputed whenever rows change.
 | 2026-12-20 | M05: release evidence passports, missing-evidence reporting, trace | M05 |
 | 2026-12-20 | M06: supply-chain tool status, SBOM/signature integration, findings | M06 |
 | 2026-12-20 | M07: Restic runner, status/snapshots, backup/check, bounded admin restore | M07 |
+| 2026-12-20 | M08 slice 1: logs time-range selection | M08 |
