@@ -419,3 +419,69 @@ class ProjectRepository:
         )
         self._connection.commit()
         return True
+
+
+class DeploymentRequestRepository:
+    """Self-service deployment requests with an administrator decision."""
+
+    JOINED_SELECT = """
+        SELECT r.id, r.project_id, p.name AS project_name, p.slug AS project_slug,
+               r.requested_by, r.version, r.status, r.created_at, r.updated_at,
+               r.decided_by, r.decision_note
+        FROM deployment_requests r
+        JOIN projects p ON p.id = r.project_id
+    """
+
+    def __init__(self, connection: Connection) -> None:
+        self._connection = connection
+
+    def create(
+        self, *, project_id: int, requested_by: str, version: str | None
+    ) -> int:
+        now = utc_now()
+        row = self._connection.execute(
+            """
+            INSERT INTO deployment_requests (
+                project_id, requested_by, version, status, created_at, updated_at
+            )
+            VALUES (?, ?, ?, 'pending', ?, ?)
+            RETURNING id
+            """,
+            (project_id, requested_by, version, now, now),
+        ).fetchone()
+        self._connection.commit()
+        return int(row["id"])
+
+    def find_by_id(self, request_id: int) -> Any:
+        return self._connection.execute(
+            self.JOINED_SELECT + " WHERE r.id = ?", (request_id,)
+        ).fetchone()
+
+    def list_for(self, username: str, *, is_admin: bool, limit: int = 20) -> list[Any]:
+        if is_admin:
+            return self._connection.execute(
+                self.JOINED_SELECT + " ORDER BY r.id DESC LIMIT ?", (limit,)
+            ).fetchall()
+        return self._connection.execute(
+            self.JOINED_SELECT
+            + " WHERE r.requested_by = ? ORDER BY r.id DESC LIMIT ?",
+            (username, limit),
+        ).fetchall()
+
+    def decide(
+        self,
+        request_id: int,
+        *,
+        status: str,
+        decided_by: str,
+        note: str,
+    ) -> None:
+        self._connection.execute(
+            """
+            UPDATE deployment_requests
+            SET status = ?, decided_by = ?, decision_note = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (status, decided_by, note or None, utc_now(), request_id),
+        )
+        self._connection.commit()

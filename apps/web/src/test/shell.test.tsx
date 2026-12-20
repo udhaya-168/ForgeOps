@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { App } from '../App';
@@ -88,4 +88,17 @@ test('desktop sidebar collapse toggles and persists', () => {
 
   expect(sidebar()).not.toHaveClass('sidebar-collapsed');
   expect(localStorage.getItem('forgeops.sidebar')).toBe('expanded');
+});
+
+test('sidebar exposes all 20 modules', async () => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => [],
+  } as Response);
+  renderShell();
+
+  const nav = await screen.findByRole('navigation', { name: 'Main navigation' });
+  expect(within(nav).getAllByRole('link')).toHaveLength(20);
+  expect(within(nav).getByRole('link', { name: 'Self-Service Portal' })).toBeInTheDocument();
 });

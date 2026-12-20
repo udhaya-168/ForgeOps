@@ -33,6 +33,7 @@ from .routers import (
     release_actions,
     releases,
     security,
+    self_service,
     settings as settings_router,
     source_control,
     summary,
@@ -144,6 +145,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(settings_router.router)
     app.include_router(ai_settings.router)
     app.include_router(projects.router)
+    app.include_router(self_service.router)
     app.include_router(infrastructure.router)
     app.include_router(audit.router)
     app.include_router(users.router)

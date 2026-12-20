@@ -341,3 +341,47 @@ class ProjectOut(BaseModel):
     health: str
     created_at: str
     updated_at: str
+
+
+DeploymentRequestStatus = Literal[
+    "pending", "approved", "rejected", "deployed", "cancelled"
+]
+
+
+class DeploymentRequestCreate(BaseModel):
+    project_id: int = Field(gt=0)
+    version: str | None = Field(
+        default=None, max_length=64, pattern=RELEASE_VERSION_PATTERN
+    )
+
+    @field_validator("version", mode="before")
+    @classmethod
+    def strip_version(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = value.strip()
+            return value or None
+        return value
+
+
+class DeploymentRequestDecision(BaseModel):
+    status: Literal["approved", "rejected"]
+    note: str = Field(default="", max_length=500)
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def strip_note(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class DeploymentRequestOut(BaseModel):
+    id: int
+    project_id: int
+    project_name: str
+    project_slug: str
+    requested_by: str
+    version: str | None
+    status: DeploymentRequestStatus
+    created_at: str
+    updated_at: str
+    decided_by: str | None
+    decision_note: str | None
