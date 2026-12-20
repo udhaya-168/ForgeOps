@@ -118,7 +118,7 @@ There is no cloud deployment in either stage. Docker never replaces Podman.
 | 9 | Prometheus and Grafana monitoring | Completed — API/host scraping, provisioned Grafana dashboard, testable alerts |
 | 10 | Advanced deployment and rollback | Completed — blue-green deploy/rollback scripts with Nginx upstreams |
 | 11 | Kubernetes / K3s (advanced extension) | Planned |
-| 12 | Final demonstration, documentation, interview prep | Planned |
+| 12 | Final demonstration, documentation, interview prep | Completed |
 
 ### Implementation rules
 
@@ -193,7 +193,7 @@ Architecture decisions are recorded in
 
 ### Project status
 
-Phase 1–11: Completed and verified. The platform runs as a rootless Podman
+Phase 1–12: Completed and verified. The platform runs as a rootless Podman
 stack with local Gitea source control, a Jenkins pipeline with security gates,
 Ansible playbooks for repeatable operations, Prometheus/Grafana monitoring,
 and blue-green deployment with Nginx rollback. Phase 11 (K3s) is deferred
@@ -215,4 +215,4 @@ friendly headers/actions/grids, bounded scrollable modals and tables, token
 based overlay/shadow variables for both themes, cleaned login and log query
 styling, and an all-routes/two-theme smoke suite that renders every nav route
 plus login and not-found with no `console.error` calls. K12 final
-documentation and interview prep is in progress.
+documentation and interview prep is complete.
