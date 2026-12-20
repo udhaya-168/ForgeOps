@@ -465,3 +465,57 @@ class ReleasePassportOut(BaseModel):
     present: int = 0
     required: int = len(EVIDENCE_KINDS)
     missing: list[str] = Field(default_factory=list)
+
+
+class SbomRequest(BaseModel):
+    image: str = Field(min_length=1, max_length=255)
+
+    @field_validator("image", mode="before")
+    @classmethod
+    def strip_image(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class SignatureVerifyRequest(BaseModel):
+    image: str = Field(min_length=1, max_length=255)
+
+    @field_validator("image", mode="before")
+    @classmethod
+    def strip_image(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class SecurityFindingOut(BaseModel):
+    id: int
+    passport_id: int | None = None
+    fingerprint: str
+    source: str
+    kind: str
+    severity: str
+    title: str
+    detail: str | None = None
+    status: str
+    resolution_note: str | None = None
+    resolved_by: str | None = None
+    created_at: str
+    updated_at: str
+
+
+class SecurityFindingUpdate(BaseModel):
+    status: Literal["remediated", "accepted"]
+    note: str = Field(default="", max_length=500)
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def strip_note(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+
+class SupplyChainArtifactOut(BaseModel):
+    id: int
+    kind: str
+    image: str
+    size_bytes: int
+    detail: str | None = None
+    created_by: str
+    created_at: str

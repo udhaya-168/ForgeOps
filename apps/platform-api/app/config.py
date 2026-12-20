@@ -91,6 +91,13 @@ class Settings(BaseSettings):
     ai_encryption_secret: str = ""
     ai_request_timeout_seconds: int = Field(default=30, ge=1, le=120)
 
+    # Supply-chain tooling (external binaries; absent tools are reported,
+    # never faked).
+    syft_path: str = "syft"
+    cosign_path: str = "cosign"
+    cosign_public_key_path: Path | None = None
+    tool_timeout_seconds: int = Field(default=60, ge=5, le=600)
+
     # Guarded release actions. Disabled by default; intended for a host-run API
     # with access to the repository scripts and rootless Podman.
     actions_enabled: bool = False

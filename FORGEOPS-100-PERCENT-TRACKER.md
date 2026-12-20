@@ -36,7 +36,7 @@ honestly with the highest status actually earned.
 | WS04 CI/CD and builds | 14 | 3 | 2 | 9 |
 | WS05 Podman and registry | 14 | 8 | 3 | 3 |
 | WS06 Deployment and rollback | 17 | 5 | 9 | 3 |
-| WS07 DevSecOps and supply chain | 12 | 4 | 1 | 7 |
+| WS07 DevSecOps and supply chain | 12 | 8 | 3 | 1 |
 | WS08 Monitoring, logging, alerting | 16 | 7 | 5 | 4 |
 | WS09 Backup and disaster recovery | 10 | 3 | 5 | 2 |
 | WS10 AI provider integration | 20 | 15 | 0 | 5 |
@@ -46,7 +46,7 @@ honestly with the highest status actually earned.
 | WS14 Documentation and learning references | 11 | 1 | 6 | 4 |
 | WS15 Testing and integration validation | 23 | 10 | 10 | 3 |
 | WS16 Kubernetes readiness and migration | 16 | 0 | 2 | 14 |
-| **Total** | **236** | **88** | **70** | **78** |
+| **Total** | **236** | **92** | **72** | **72** |
 
 "In progress" includes rows at IMPLEMENTED, IN PROGRESS, TESTING, VERIFIED or
 DOCUMENTED but not yet COMPLETED. Counts are the baseline at M00 and are
@@ -184,15 +184,15 @@ recomputed whenever rows change.
 |---|---|---|---|---|---|---|---|---|---|
 | SEC-01 | §8 MOD-11 | Trivy image scanning | COMPLETED | Jenkins stage, `scripts/security-scan.sh` | Pipeline runs | Report metadata only | `docs/security.md` | PASS (baseline) | - |
 | SEC-02 | §8 MOD-11 | Gitleaks secret detection | COMPLETED | `security/gitleaks.toml`, pipeline | Scan log | No leaks reported | `docs/security.md` | PASS (baseline) | - |
-| SEC-03 | §6 | Syft SBOM generation | NOT STARTED | - | - | - | missing | PENDING | Store SBOMs with releases |
-| SEC-04 | §6 | Cosign image signing | NOT STARTED | - | - | - | missing | PENDING | Key management must be documented |
-| SEC-05 | §8 MOD-11 | Signature verification | NOT STARTED | - | - | - | missing | PENDING | - |
+| SEC-03 | §6 | Syft SBOM generation | IN PROGRESS | `POST /api/v1/security/sbom` (Syft runner) | `test_supply_chain.py` with a stub Syft | argv list, shell=False, sanitized | `docs/platform-api.md` | PENDING | Live run pending the Syft binary; absent tool reported as 503 |
+| SEC-04 | §6 | Cosign image signing | IN PROGRESS | Cosign verification integration | Stub Cosign tests | Local public key only | `docs/platform-api.md` | PENDING | Signing needs Cosign plus a key pair; verification path is implemented |
+| SEC-05 | §8 MOD-11 | Signature verification | IN PROGRESS | `POST /api/v1/security/verify-signature` | Stub Cosign success/failure | Developer+, audited | `docs/platform-api.md` | PENDING | Live verification pending Cosign binary and key |
 | SEC-06 | §6 | SonarQube only if resources allow | NOT STARTED | - | - | - | missing | PENDING | Optional; assess last |
 | SEC-07 | §8 MOD-11 | Security reports in portal | COMPLETED | `SecurityPage.tsx` | `security.test.tsx` | Sanitized metadata | `docs/security.md` | PASS (baseline) | - |
-| SEC-08 | §8 MOD-11 | Security policy results | IN PROGRESS | Gate status | `security.test.tsx` | n/a | `docs/security.md` | PENDING | Policy engine over findings |
-| SEC-09 | §8 MOD-11 | Findings history | NOT STARTED | - | - | - | missing | PENDING | Needs persistence (CP-08) |
-| SEC-10 | §8 MOD-11 | Risk classification | NOT STARTED | - | - | - | missing | PENDING | - |
-| SEC-11 | §8 MOD-11 | Remediation tracking | NOT STARTED | - | - | - | missing | PENDING | - |
+| SEC-08 | §8 MOD-11 | Security policy results | COMPLETED | `services/release_policy.py` | `test_passport_evaluation_is_idempotent` | Deterministic severities | `docs/platform-api.md` | PASS | Passport evidence policy |
+| SEC-09 | §8 MOD-11 | Findings history | COMPLETED | `security_findings` table | `test_supply_chain.py` | Admin/developer reads | `docs/platform-api.md` | PASS | Persisted findings history |
+| SEC-10 | §8 MOD-11 | Risk classification | COMPLETED | Severity map per evidence kind | Evaluation test asserts critical/high | n/a | `docs/platform-api.md` | PASS | Explainable, fixed severities |
+| SEC-11 | §8 MOD-11 | Remediation tracking | COMPLETED | `PATCH /api/v1/security/findings/{id}` | `test_findings_require_auth_and_remediation` | Developer+, audited | `docs/platform-api.md` | PASS | Remediated/accepted with actor and note |
 | SEC-12 | §8 MOD-11 | Never fabricate scan evidence | COMPLETED | Report-driven display | `security.test.tsx` | n/a | `docs/security.md` | PASS (baseline) | Keep for all new scan views |
 
 ---
@@ -413,3 +413,4 @@ recomputed whenever rows change.
 | 2026-12-20 | M03: Self-Service Portal, deployment request workflow; 20th nav entry | M03 |
 | 2026-12-20 | M04: local OCI registry, manifest promotion, cleanup proposals | M04 |
 | 2026-12-20 | M05: release evidence passports, missing-evidence reporting, trace | M05 |
+| 2026-12-20 | M06: supply-chain tool status, SBOM/signature integration, findings | M06 |

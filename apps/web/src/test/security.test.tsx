@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
 import { App } from '../App';
@@ -41,6 +41,51 @@ function jsonResponse(body: unknown, status = 200): Response {
   } as Response;
 }
 
+const TOOLS = [
+  { name: 'Syft', available: false, detail: 'syft' },
+  { name: 'Cosign', available: false, detail: 'cosign' },
+  { name: 'Cosign public key', available: false, detail: 'not configured' },
+];
+
+const FINDING = {
+  id: 7,
+  passport_id: 1,
+  fingerprint: 'passport:1:security_scan',
+  source: 'passport_policy',
+  kind: 'security_scan',
+  severity: 'critical',
+  title: 'Security scan evidence missing',
+  detail: 'Release passport 1 has no present security_scan evidence',
+  status: 'open',
+  resolution_note: null,
+  resolved_by: null,
+  created_at: '2026-12-20T00:00:00+00:00',
+  updated_at: '2026-12-20T00:00:00+00:00',
+};
+
+function mockSecurity(
+  statusBody: unknown,
+  statusCode = 200,
+  findings: unknown = [],
+  tools: unknown = TOOLS,
+) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const url = new URL(String(input), 'http://localhost');
+    const method = init?.method ?? 'GET';
+    if (url.pathname === '/api/v1/security/status') {
+      return jsonResponse(statusBody, statusCode);
+    }
+    if (url.pathname === '/api/v1/security/findings' && method === 'GET') {
+      return jsonResponse(findings);
+    }
+    if (url.pathname === '/api/v1/security/findings/7' && method === 'PATCH') {
+      return jsonResponse({ ...FINDING, status: 'remediated', resolved_by: 'admin' });
+    }
+    if (url.pathname === '/api/v1/security/tools') return jsonResponse(tools);
+    throw new Error(`Unexpected request: ${method} ${url.pathname}`);
+  });
+}
+
 function renderSecurity() {
   setToken('test-token');
   return render(
@@ -58,9 +103,7 @@ beforeEach(() => {
 });
 
 test('renders security gate and sanitized scan metadata', async () => {
-  const fetchMock = vi
-    .spyOn(globalThis, 'fetch')
-    .mockResolvedValue(jsonResponse(CLEAN_STATUS));
+  const fetchMock = mockSecurity(CLEAN_STATUS);
 
   renderSecurity();
 
@@ -80,8 +123,7 @@ test('renders security gate and sanitized scan metadata', async () => {
 });
 
 test('renders incomplete state when config and reports are missing', async () => {
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-    jsonResponse({
+  mockSecurity({
       gitleaks: {
         config_present: false,
         extends_default_rules: false,
@@ -107,8 +149,7 @@ test('renders incomplete state when config and reports are missing', async () =>
         },
       },
       gate_status: 'incomplete',
-    }),
-  );
+  });
 
   renderSecurity();
 
@@ -120,13 +161,38 @@ test('renders incomplete state when config and reports are missing', async () =>
 });
 
 test('shows the API error when security status fails', async () => {
-  vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-    jsonResponse({ detail: 'Security data unavailable: OSError' }, 503),
-  );
+  mockSecurity({ detail: 'Security data unavailable: OSError' }, 503);
 
   renderSecurity();
 
   expect(
     await screen.findByText('Security data unavailable: OSError'),
   ).toBeInTheDocument();
+});
+
+
+test('lists findings and records remediation with a note', async () => {
+  const fetchMock = mockSecurity(CLEAN_STATUS, 200, [FINDING]);
+
+  renderSecurity();
+
+  expect(
+    await screen.findByText('Security scan evidence missing'),
+  ).toBeInTheDocument();
+  expect(screen.getByText('critical')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remediate' }));
+  fireEvent.change(screen.getByLabelText('Resolution note'), {
+    target: { value: 'scan re-run' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Mark remediated' }));
+
+  await waitFor(() => {
+    const patchCall = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH');
+    expect(patchCall).toBeDefined();
+    expect(JSON.parse(String(patchCall![1]!.body))).toEqual({
+      status: 'remediated',
+      note: 'scan re-run',
+    });
+  });
 });
