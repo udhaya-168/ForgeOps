@@ -134,7 +134,7 @@ See [AGENTS.md](AGENTS.md) for the full working rules and
 
 ### Getting started
 
-Current milestone: Phase 01.1 — Foundation security and configuration baseline.
+Current milestone: Phase 01.2 — Backend and database foundation.
 
 ### Local access
 

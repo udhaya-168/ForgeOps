@@ -49,3 +49,14 @@ def test_create_app_fails_fast_without_jwt_secret(tmp_path):
     )
     with pytest.raises(RuntimeError, match="FORGEOPS_JWT_SECRET"):
         create_app(settings)
+
+
+def test_create_app_rejects_invalid_database_url(tmp_path):
+    from app.main import create_app
+
+    settings = make_settings(
+        database_path=tmp_path / "platform.db",
+        database_url="mysql://localhost/forgeops",
+    )
+    with pytest.raises(RuntimeError, match="FORGEOPS_DATABASE_URL"):
+        create_app(settings)

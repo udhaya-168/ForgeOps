@@ -27,6 +27,25 @@ def test_liveness_is_public(client):
     assert response.json() == {"status": "ok"}
 
 
+def test_readiness_reports_database(client):
+    response = client.get("/readyz")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ready", "database": "sqlite"}
+
+
+def test_readiness_returns_503_when_database_is_unavailable(app, client, monkeypatch):
+    def fail_ping():
+        raise RuntimeError("database unavailable")
+
+    monkeypatch.setattr(app.state.database, "ping", fail_ping)
+
+    response = client.get("/readyz")
+
+    assert response.status_code == 503
+    assert response.json() == {"status": "not_ready", "database": "sqlite"}
+
+
 def test_health_requires_authentication(client):
     assert client.get("/api/v1/health").status_code == 401
 

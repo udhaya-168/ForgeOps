@@ -59,6 +59,20 @@ password links. Protected routes require a token; signing out clears it.
 Every API `401` clears the stored token and emits `forgeops:auth-expired`,
 which `App` handles by redirecting to `/login`.
 
+## Phase 01.2 — Database credential and migration baseline
+
+- PostgreSQL is selected with `FORGEOPS_DATABASE_URL` and SQLite remains the
+  local development/test fallback. The URL may embed a password, so it follows
+  the same rules as other secrets: git-ignored `.env` or environment variables,
+  mode `600`, never committed or printed.
+- Schema changes are versioned SQL migrations for each dialect under
+  `apps/platform-api/migrations/`. Applied versions are recorded in
+  `schema_migrations`; startup applies pending migrations and
+  `python -m app.migrate` provides an explicit operator command.
+- `/readyz` verifies database connectivity and logs only the exception class
+  on failure; `/healthz` remains a liveness-only probe. Neither endpoint exposes
+  connection strings or credentials.
+
 ## Policies
 
 - **Secrets:** zero findings. Gitleaks uses its default rules plus a canary

@@ -4,8 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
-from app.db import connect, create_user
 from app.main import create_app
+from app.repositories import UserRepository
 
 ADMIN_PASSWORD = "test-admin-password"
 VIEWER_PASSWORD = "test-viewer-password"
@@ -16,6 +16,7 @@ def settings(tmp_path):
     return Settings(
         environment="test",
         database_path=tmp_path / "platform.db",
+        database_url="",
         jwt_secret="test-secret-" + "a" * 48,
         admin_username="admin",
         admin_password=ADMIN_PASSWORD,
@@ -39,22 +40,27 @@ def client(app):
 
 @pytest.fixture
 def make_user(app):
-    def _make(username: str, password: str = VIEWER_PASSWORD, role: str = "viewer", active: bool = True) -> int:
-        connection = connect(app.state.settings.database_path)
+    def _make(
+        username: str,
+        password: str = VIEWER_PASSWORD,
+        role: str = "viewer",
+        active: bool = True,
+    ) -> int:
+        app.state.database.migrate()
+        connection = app.state.database.connect()
         try:
-            user_id = create_user(
-                connection,
+            repository = UserRepository(connection)
+            user_id = repository.create(
                 username,
                 password,
                 role,
                 iterations=app.state.settings.password_iterations,
             )
             if not active:
-                connection.execute("UPDATE users SET is_active = 0 WHERE id = ?", (user_id,))
-                connection.commit()
+                repository.set_active(user_id, False)
+            return user_id
         finally:
             connection.close()
-        return user_id
 
     return _make
 

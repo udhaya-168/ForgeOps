@@ -1,0 +1,140 @@
+"""Repository layer for platform API persistence.
+
+Repositories own SQL and transactions so routers and dependencies do not depend
+on a specific database dialect. Placeholders use ``?`` and are translated for
+PostgreSQL by :class:`app.db.Connection`.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .config import Settings
+from .db import Connection, utc_now
+from .security import hash_password
+
+ROLES = ("admin", "developer", "viewer")
+
+
+class UserRepository:
+    def __init__(self, connection: Connection) -> None:
+        self._connection = connection
+
+    def create(
+        self,
+        username: str,
+        password: str,
+        role: str = "viewer",
+        *,
+        iterations: int = 600_000,
+    ) -> int:
+        if role not in ROLES:
+            raise ValueError(f"role must be one of {ROLES}")
+
+        row = self._connection.execute(
+            """
+            INSERT INTO users (username, password_hash, role, is_active, created_at)
+            VALUES (?, ?, ?, 1, ?)
+            RETURNING id
+            """,
+            (username, hash_password(password, iterations), role, utc_now()),
+        ).fetchone()
+        self._connection.commit()
+        return int(row["id"])
+
+    def find_for_authentication(self, username: str) -> Any:
+        return self._connection.execute(
+            """
+            SELECT id, username, password_hash, role, is_active
+            FROM users
+            WHERE lower(username) = lower(?)
+            """,
+            (username,),
+        ).fetchone()
+
+    def find_by_username(self, username: str) -> Any:
+        return self._connection.execute(
+            """
+            SELECT id, username, role, is_active
+            FROM users
+            WHERE lower(username) = lower(?)
+            """,
+            (username,),
+        ).fetchone()
+
+    def update_last_login(self, user_id: int) -> None:
+        self._connection.execute(
+            "UPDATE users SET last_login_at = ? WHERE id = ?",
+            (utc_now(), user_id),
+        )
+        self._connection.commit()
+
+    def set_active(self, user_id: int, active: bool) -> None:
+        self._connection.execute(
+            "UPDATE users SET is_active = ? WHERE id = ?",
+            (1 if active else 0, user_id),
+        )
+        self._connection.commit()
+
+    def list_all(self) -> list[Any]:
+        return self._connection.execute(
+            """
+            SELECT id, username, role, is_active, created_at, last_login_at
+            FROM users
+            ORDER BY lower(username)
+            """
+        ).fetchall()
+
+    def count(self) -> int:
+        row = self._connection.execute("SELECT COUNT(*) AS total FROM users").fetchone()
+        return int(row["total"])
+
+    def seed_admin(self, settings: Settings) -> bool:
+        """Create the initial administrator when a password is configured."""
+
+        if not settings.admin_password:
+            return False
+        if self.find_by_username(settings.admin_username) is not None:
+            return False
+        self.create(
+            settings.admin_username,
+            settings.admin_password,
+            "admin",
+            iterations=settings.password_iterations,
+        )
+        return True
+
+
+class AuditRepository:
+    def __init__(self, connection: Connection) -> None:
+        self._connection = connection
+
+    def record(
+        self,
+        *,
+        actor: str,
+        action: str,
+        outcome: str,
+        target: str | None = None,
+        detail: str | None = None,
+        client_ip: str | None = None,
+    ) -> None:
+        self._connection.execute(
+            """
+            INSERT INTO audit_events (created_at, actor, action, target, outcome, detail, client_ip)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (utc_now(), actor, action, target, outcome, detail, client_ip),
+        )
+        self._connection.commit()
+
+    def list_events(self, *, limit: int = 50, action: str | None = None) -> list[Any]:
+        if action:
+            return self._connection.execute(
+                "SELECT * FROM audit_events WHERE action = ? ORDER BY id DESC LIMIT ?",
+                (action, limit),
+            ).fetchall()
+        return self._connection.execute(
+            "SELECT * FROM audit_events ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()

@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import sqlite3
-
 from fastapi import APIRouter, Depends
 
+from ..db import Connection
 from ..deps import UserPrincipal, get_db, require_role
 from ..models import UserSummary
+from ..repositories import UserRepository
 
 router = APIRouter(prefix="/api/v1/users", tags=["users"])
 
@@ -15,15 +15,9 @@ router = APIRouter(prefix="/api/v1/users", tags=["users"])
 @router.get("", response_model=list[UserSummary])
 def list_users(
     _user: UserPrincipal = Depends(require_role("admin")),
-    connection: sqlite3.Connection = Depends(get_db),
+    connection: Connection = Depends(get_db),
 ) -> list[UserSummary]:
-    rows = connection.execute(
-        """
-        SELECT id, username, role, is_active, created_at, last_login_at
-        FROM users
-        ORDER BY username COLLATE NOCASE
-        """
-    ).fetchall()
+    rows = UserRepository(connection).list_all()
 
     return [
         UserSummary(
